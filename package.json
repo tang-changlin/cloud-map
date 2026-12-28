@@ -2,6 +2,7 @@
   "name": "cloud-map",
   "version": "1.0.0",
   "private": true,
-  "main": "server.js",
-  "scripts": { "start": "node server.js" }
+  "scripts": {
+    "build": "node -e \"console.log('static site, no build step')\""
+  }
 }

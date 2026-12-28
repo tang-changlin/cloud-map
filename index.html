@@ -1,10 +1,9 @@
-<!DOCTYPE html>
-<html lang="zh-CN">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!DOCTYPE html><html lang="zh-CN"><head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 <title>全国云量预报地图 · 近期11天</title>
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="icon" href="data:,"/>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
 <style>
   :root{
     --paper: rgb(245,246,242);
@@ -99,8 +98,8 @@
   .bars-note{ font-size:10.5px; color:var(--ink-3); text-align:center; margin-bottom:8px; }
   .readout{
     font-size:11px; color:var(--ink); background:#f6f4ec; border:1px solid var(--line);
-    border-radius:4px; padding:3px 7px; margin:2px 0 4px; white-space:nowrap; overflow:hidden;
-    text-overflow:ellipsis; min-height:21px; font-feature-settings:"tnum";
+    border-radius:4px; padding:3px 7px; margin:2px 0 4px; line-height:1.5;
+    min-height:21px; font-feature-settings:"tnum";
   }
   .pstrip{ display:flex; gap:3px; align-items:flex-end; margin:1px 0 4px; }
   .pstrip .pcell{ flex:1; display:flex; flex-direction:column; justify-content:flex-end; align-items:center; }
@@ -110,7 +109,7 @@
   .htip{
     position:absolute; z-index:5; transform:translate(-50%,-100%);
     background:#111; color:#fff; font-size:10.5px; line-height:1.4;
-    padding:4px 7px; border-radius:4px; white-space:nowrap; pointer-events:none;
+    padding:4px 7px; border-radius:4px; max-width:270px; white-space:normal; pointer-events:none;
     font-feature-settings:"tnum";
   }
   .htip::after{
@@ -123,6 +122,38 @@
   .wxband .wxseg span{ font-size:7px; color:rgba(17,17,17,.65); white-space:nowrap; line-height:1.15; text-align:center; }
   .wxband .wxseg span.two{ white-space:normal; }
   .rec{ background:#fdf6e0; border:1px solid rgba(255,202,52,.6); border-radius:4px; padding:5px 8px; }
+
+  /* ---------- 分层云量柱状图（城市/地点窗口共用）：行=综合/高/中/低，列=日期 ---------- */
+  .lgrid{ display:grid; grid-template-columns:26px repeat(11,1fr); gap:2px 3px; margin:4px 0 2px; align-items:end; }
+  .lgrid .rlab{ font-size:9px; color:var(--ink-3); align-self:end; padding-bottom:1px; white-space:nowrap; line-height:1.3; }
+  .lcell{ display:flex; flex-direction:column; justify-content:flex-end; cursor:pointer; border-radius:2px; }
+  .lcell.tot{ height:46px; }
+  .lcell.lay{ height:27px; }
+  .lcell .bv{ font-size:8.5px; color:var(--ink-2); text-align:center; line-height:1.3; }
+  .lcell .lv{ font-size:8px; color:var(--ink-3); text-align:center; line-height:1.25; font-feature-settings:"tnum"; }
+  .lcell i{ display:block; width:100%; min-height:2px; border-radius:2px 2px 0 0; }
+  .lcell:hover i{ outline:1px solid var(--ink); }
+  .lcell.on{ background:rgba(255,202,52,.30); }
+  .lcell.on i{ outline:2px solid var(--accent-2); }
+  .lcell .bd{ font-size:9px; color:var(--ink-3); text-align:center; margin-top:2px; }
+  .lcell.on .bd{ color:var(--ink); font-weight:700; }
+  .lcell .bw{ font-size:8px; color:var(--ink-2); text-align:center; line-height:1.2; white-space:nowrap; }
+  /* 降水条 / 温度行与上方柱状图列对齐（留出左侧行标签宽度） */
+  #cityPstrip, #spotPstrip, .tstrip{ padding-left:29px; }
+  .tstrip{ display:flex; gap:3px; margin:0 0 4px; }
+  .tstrip .tcell{ flex:1; text-align:center; font-size:8px; color:#b3541e; font-feature-settings:"tnum"; white-space:nowrap; }
+  /* 逐小时四层云量图 */
+  .hgrid{ display:grid; grid-template-columns:26px repeat(24,1fr); gap:1px; margin:2px 0 0; align-items:end; }
+  .hgrid .rlab{ font-size:8.5px; color:var(--ink-3); align-self:end; padding-bottom:1px; white-space:nowrap; line-height:1.3; }
+  .hcell{ display:flex; flex-direction:column; justify-content:flex-end; cursor:pointer; border-radius:1.5px; }
+  .hcell.tot{ height:44px; }
+  .hcell.lay{ height:21px; }
+  .hcell .hv{ font-size:6px; color:var(--ink-2); text-align:center; line-height:1.25; font-feature-settings:"tnum"; }
+  .hcell .hl{ font-size:7px; color:var(--ink-3); text-align:center; line-height:1.3; }
+  .hcell i{ display:block; width:100%; min-height:2px; border-radius:1.5px 1.5px 0 0; }
+  .hcell:hover i{ outline:1px solid var(--ink); }
+  #hourlyChart .wxband, #hourlyChart .pstrip, #hourlyChart .tstrip{ margin-left:29px; }
+  #hourlyChart .tstrip .tcell{ font-size:6.5px; }
 
   /* ---------- toggles ---------- */
   .toggles{ position:fixed; z-index:900; top:84px; left:12px; display:flex; gap:8px; }
@@ -148,6 +179,106 @@
     opacity:0; transition:opacity .2s; pointer-events:none; white-space:nowrap; }
   .toast.show{ opacity:1; }
   .spot-toggle i{ font-style:normal; color:var(--ink-3); margin-left:2px; }
+
+  /* ---------- 云场模式 ---------- */
+  .particle-mode #map{ background:#111; }
+  .satellite-tile{ filter:brightness(.66) saturate(.72); }
+  .cloud-particle-tile{ pointer-events:none; }
+  .particle-spot-dot{ transform-box:fill-box; transform-origin:center; transform:scale(.75); }
+  .map-text-label{
+    position:absolute; transform:translate(-50%,-50%); text-align:center;
+    color:#fff; white-space:nowrap; pointer-events:none;
+    font-size:11px; font-weight:500; line-height:1.2;
+    text-shadow:0 1px 3px #000,0 0 5px #000,0 0 2px #000;
+  }
+  .map-text-label.major{ font-size:12px; font-weight:650; }
+  .map-text-label.spot{ font-size:10px; color:#fff7df; }
+  .map-text-label.clickable{
+    pointer-events:auto; cursor:pointer; min-width:44px; min-height:44px;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .map-text-label.clickable:hover{ text-decoration:underline; text-underline-offset:3px; }
+  .map-text-label.clickable:active{ opacity:.78; }
+  .leaflet-marker-icon:focus-visible{ outline:none; }
+  .leaflet-marker-icon:focus-visible .map-text-label.clickable{
+    outline:2px solid #ffd166; outline-offset:2px; border-radius:3px;
+  }
+  .map-text-label.county{
+    color:#17202a; font-size:11px; font-weight:650;
+    text-shadow:0 1px 2px #fff,0 0 4px #fff,0 0 3px #fff;
+  }
+  .map-text-label.county-spot{
+    left:0; top:0; transform:translate(-50%,-50%); text-align:center;
+    color:#51250f; font-weight:700;
+    text-shadow:0 1px 2px #fff,0 0 4px #fff,0 0 3px #fff;
+  }
+  .particle-mode .vlegend{ background:rgba(20,25,30,.82); border-color:rgba(255,255,255,.25); }
+  .particle-mode .vlegend span{ color:#fff; }
+  .particle-mode .vlegend .vbar{ background:linear-gradient(to top,rgba(255,255,255,.04),rgba(255,255,255,.35) 35%,#fff); }
+  .particle-mode.cloud-off .vlegend{ display:none; }
+
+  /* ---------- 云层切换 tab ---------- */
+  .layer-tabs{
+    display:flex; background:#fff; border:1px solid var(--line); border-radius:6px;
+    overflow:hidden; flex:none;
+  }
+  .layer-tabs button{
+    border:none; background:transparent; padding:6px 10px; font-size:12px;
+    cursor:pointer; color:var(--ink-2); font-family:inherit;
+  }
+  .layer-tabs button + button{ border-left:1px solid var(--line); }
+  .layer-tabs button.on{ background:var(--ink); color:#fff; }
+
+  /* ---------- 手机端：工具栏右缘渐隐遮罩（有隐藏内容时常驻） ---------- */
+  .toolbar-fade{ display:none; }
+  @media (max-width: 700px){
+    .toolbar-fade{
+      position:fixed; z-index:949; right:8px; top:118px;
+      width:44px; height:32px; pointer-events:none;
+      background:linear-gradient(90deg, rgba(245,246,242,0), rgba(245,246,242,.9) 62%, rgba(245,246,242,1));
+      border-radius:0 6px 6px 0;
+    }
+    .toolbar-fade.show{ display:block; }
+  }
+
+  /* ---------- 手机端：工具栏单行横滑，防止换行挤压 ---------- */  @media (max-width: 700px){
+    .toggles{
+      left:8px; right:8px; top:78px;
+      flex-wrap:nowrap; overflow-x:auto; overflow-y:hidden;
+      align-items:center; gap:6px;
+      -webkit-overflow-scrolling:touch; scrollbar-width:none;
+    }
+    .toggles::-webkit-scrollbar{ display:none; }
+    .toggles > *{ flex:none; }
+    .spot-toggle, .addpt-btn{ padding:5px 8px; }
+    .spot-toggle span{ white-space:nowrap; }
+  }
+
+  /* ---------- 右下缩放级别显示条 ---------- */
+  .zoom-level{
+    position:fixed; z-index:850; right:12px; bottom:calc(38px + env(safe-area-inset-bottom,0px));
+    width:132px; padding:7px 9px 6px; pointer-events:none;
+    background:rgba(255,255,255,.92); backdrop-filter:blur(6px);
+    border:1px solid var(--line); border-radius:6px; box-shadow:0 1px 4px rgba(0,0,0,.08);
+  }
+  .zoom-level-head{ display:flex; align-items:baseline; justify-content:space-between; gap:8px; }
+  .zoom-level-label{ font-size:10px; color:var(--ink-2); white-space:nowrap; }
+  .zoom-level-value{ font-size:12px; line-height:1; font-weight:700; color:var(--ink); }
+  .zoom-level-track{ height:4px; margin-top:6px; overflow:hidden; border-radius:3px; background:#e3e5df; }
+  .zoom-level-fill{ height:100%; width:0; border-radius:3px; background:var(--ink); transition:width .12s ease-out; }
+  .zoom-level-range{ display:flex; justify-content:space-between; margin-top:3px; font-size:9px; line-height:1; color:var(--ink-3); }
+
+  /* ---------- tooltip 分层云量（低/中/高柱状条 + 综合均值） ---------- */
+  .ctip{
+    margin-top:5px; display:grid; grid-template-columns:auto 62px auto;
+    gap:3px 7px; align-items:center; font-size:11px; font-feature-settings:"tnum";
+  }
+  .ctip .lb{ color:#bbb; white-space:nowrap; }
+  .ctip .bar{ position:relative; height:6px; border-radius:3px; background:rgba(255,255,255,.22); overflow:hidden; }
+  .ctip .bar i{ position:absolute; left:0; top:0; bottom:0; display:block; border-radius:3px; background:var(--accent); }
+  .ctip .bar.nobar{ background:transparent; }
+  .ctip .vv{ text-align:right; white-space:nowrap; }
+  .ctip .alt{ grid-column:1 / -1; color:#999; font-size:9.5px; margin-top:1px; }
 
   /* ---------- vertical color legend ---------- */
   .vlegend{
@@ -210,6 +341,7 @@
   }
   .sr-item .tag.spot{ color:#FF5F1F; border:1px solid rgba(255,95,31,.45); }
   .sr-item .tag.city{ color:var(--ink-3); border:1px solid var(--line); }
+  .sr-item .tag.cnty{ color:#1a7a4a; border:1px solid rgba(26,122,74,.4); }
   .sr-empty{ padding:10px; font-size:12px; color:var(--ink-3); text-align:center; }
   #hourlyChart .hbars{ height:62px; gap:1px; margin:2px 0 0; }
   #hourlyChart .pstrip{ gap:1px; margin-top:1px; }
@@ -286,26 +418,46 @@
     .cur-date{ min-width:70px; font-size:12px; }
   }
 </style>
-</head>
+<script src="https://www.kimi.com/sdk-seed.js" defer="" data-kimi-disable-watermark="false" data-kimi-analytics="true" data-kimi-website-id="1a1e899b-7862-8147-8000-00008f42d2fc" data-kimi-website-env="published"></script></head>
 <body>
 
 <div id="map"></div>
 
 <div class="toggles">
-  <label class="spot-toggle"><input type="checkbox" id="spotToggle" checked><span>标注点</span></label>
-  <label class="spot-toggle"><input type="checkbox" id="panelToggle"><span>全国概况</span></label>
+  <div class="layer-tabs" id="modeTabs" title="切换地图显示模式">
+    <button data-mode="county" class="on">县区填色</button>
+    <button data-mode="particle">卫星图</button>
+  </div>
+  <div class="layer-tabs" id="layerTabs" title="切换地图着色所用的云层">
+    <button data-l="all" class="on">综合</button>
+    <button data-l="low">低云</button>
+    <button data-l="mid">中云</button>
+    <button data-l="high">高云</button>
+  </div>
+  <label class="spot-toggle" id="terrainControl"><input type="checkbox" id="terrainToggle" checked=""/><span>地形</span></label>
+
+  <label class="spot-toggle" id="cloudToggleControl" style="display:none" title="显示或隐藏卫星图上的白色云粒子"><input type="checkbox" id="cloudToggle" checked=""/><span>云场</span></label>
+  <label class="spot-toggle"><input type="checkbox" id="spotToggle" checked=""/><span>标注点</span></label>
+  <label class="spot-toggle"><input type="checkbox" id="panelToggle" checked=""/><span>说明</span></label>
   <button id="addPointBtn" class="addpt-btn" title="开启后点击地图任意位置添加地点">＋ 地图选点</button>
 </div>
+<div class="toolbar-fade" id="toolbarFade" aria-hidden="true"></div>
 
 <div class="vlegend">
-  <span>阴</span>
+  <span id="vMax">阴</span>
   <div class="vbar"><div class="vind" id="vInd"><div class="vline"></div><div class="vval">–</div></div></div>
-  <span>晴</span>
+  <span id="vMin">晴</span>
+</div>
+
+<div class="zoom-level" id="zoomLevel" role="meter" aria-label="地图缩放级别" aria-valuemin="3" aria-valuemax="11" aria-valuenow="4.2">
+  <div class="zoom-level-head"><span class="zoom-level-label">缩放级别</span><span class="zoom-level-value" id="zoomLevelValue">4.2</span></div>
+  <div class="zoom-level-track"><div class="zoom-level-fill" id="zoomLevelFill"></div></div>
+  <div class="zoom-level-range"><span id="zoomLevelMin">3</span><span id="zoomLevelMax">11</span></div>
 </div>
 
 <div class="search-box">
-  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#888" stroke-width="2.4" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><line x1="15.5" y1="15.5" x2="21" y2="21"/></svg>
-  <input id="searchInput" type="text" placeholder="搜索或添加地点…" autocomplete="off">
+  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#888" stroke-width="2.4" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"></circle><line x1="15.5" y1="15.5" x2="21" y2="21"></line></svg>
+  <input id="searchInput" type="text" placeholder="搜索或添加地点…" autocomplete="off"/>
   <div class="search-results" id="searchResults" style="display:none"></div>
 </div>
 
@@ -314,18 +466,19 @@
   <h1>全国云量预报地图</h1>
 </div>
 
-<div class="panel" style="display:none">
+<div class="panel">
   <div id="cityView" style="display:none">
     <div class="city-head">
       <div>
         <div class="date-big" id="cityName" style="font-size:26px"></div>
         <div class="date-sub" id="cityDateRange">近期11天 · 云量 / 天气 / 降水</div>
       </div>
-      <button id="cityClose" class="xbtn" title="返回全国概览">×</button>
+      <button id="cityClose" class="xbtn" title="返回说明">×</button>
     </div>
     <div class="readout" id="cityReadout">悬停查看每日详情 · 点击柱状图跳转日期</div>
-    <div class="bars" id="cityBars"></div>
+    <div class="lgrid" id="cityBars"></div>
     <div class="pstrip" id="cityPstrip" title="每日降水量"></div>
+    <div class="tstrip" id="cityTstrip" title="每日平均气温"></div>
     <div class="mean-row">
       <span class="num" id="cityMean">–</span>
       <span class="lab">% 11天平均云量</span>
@@ -340,7 +493,7 @@
       </div>
       <div style="display:flex;align-items:center;flex:none">
         <button id="spotDel" class="xbtn" title="删除该自定义地点" style="display:none;font-size:12px;width:auto;padding:0 6px">删除</button>
-        <button id="spotClose" class="xbtn" title="返回全国概览">×</button>
+        <button id="spotClose" class="xbtn" title="返回说明">×</button>
       </div>
     </div>
     <div class="mean-desc rec" id="spotRecommend" style="margin:6px 0 2px"></div>
@@ -349,8 +502,9 @@
     <div class="mean-desc" id="spotHourStat" style="margin-top:4px"></div>
     <div class="sec-title">近11天 · 每日云量</div>
     <div class="readout" id="spotReadout">悬停或点击柱状图查看数值</div>
-    <div class="bars" id="spotBars" style="height:84px;margin-top:2px"></div>
+    <div class="lgrid" id="spotBars" style="margin-top:2px"></div>
     <div class="pstrip" id="spotPstrip" title="每日降水量"></div>
+    <div class="tstrip" id="spotTstrip" title="每日平均气温"></div>
   </div>
   <div id="overviewView">
   <div class="city-head">
@@ -362,30 +516,39 @@
   </div>
   <div class="mean-row">
     <span class="num" id="meanNum">–</span>
-    <span class="lab">% 全国城市平均云量</span>
+    <span class="lab" id="meanLab">% 全国城市平均云量</span>
   </div>
   <div class="mean-desc" id="meanDesc"></div>
   <div class="legend">
     <div class="bar"></div>
     <div class="ticks"><span>0% 晴</span><span>25</span><span>50</span><span>75</span><span>100% 阴</span></div>
   </div>
-  <div class="sec-title">当日最晴省份 · 适合出游</div>
+  <div class="sec-title rank-title">当日最晴省份 · 适合出游</div>
   <div class="rank" id="sunRank"></div>
-  <div class="sec-title">当日最阴省份 · 云量最高</div>
+  <div class="sec-title rank-title">当日最阴省份 · 云量最高</div>
   <div class="rank" id="cloudRank"></div>
   <div class="note">
-    区域颜色越金黄，云量越低；越深蓝灰，云层越厚。
-    点击地图可查看近期11天详细预报。
+    <div style="margin-bottom:8px">
+      低云：离地高度小于约 2 千米；<br/>
+      中云：离地高度约 2—6 千米；<br/>
+      高云：离地高度高于约 6 千米；<br/>
+      云顶高度：按近似海拔高度显示。
+    </div>
+    <div id="particleNote" style="display:none;margin-bottom:8px">
+      云场使用 ECMWF IFS 0.25° 总云量，完整 15 天共 85 个原始时次：0—144 小时每 3 小时，150—360 小时每 6 小时。连续插值仅改善显示，不提高原始分辨率；工具栏“云场”可开关白色云粒子，关闭后仅显示卫星图。卫星影像：Esri。
+    </div>
+    区域颜色越金黄，云量越低；越深蓝灰，云层越厚。左上角可切换「综合 / 低云 / 中云 / 高云」着色。
+    点击地图可查看近期11天详细预报，悬停区域可查看分层云量。
     云量为全天地总云量平均值。7天以后的预报不确定性较大，出行前请复核最新预报。
   </div>
   <div class="fetch-time" id="fetchTime"></div>
-  <div class="fetch-time">制作人：唐昌林。需求及问题反馈：todd2jie@163.com</div>
+  <div class="fetch-time">制作人：唐昌林。需求及问题反馈：<a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="a3d7ccc7c791c9cac6e39295908dc0ccce">[email&#160;protected]</a></div>
   </div><!-- /overviewView -->
 </div>
 
 <div class="dock">
   <button class="play-btn" id="playBtn" title="播放 / 暂停">
-    <svg id="playIcon" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+    <svg id="playIcon" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"></path></svg>
   </button>
   <div class="slider-wrap">
     <div class="track" id="track">
@@ -397,18 +560,35 @@
   <div class="cur-date" id="curDate">10月1日<small>DAY 1 / 11</small></div>
 </div>
 
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script data-cfasync="false" src="/cdn-cgi/scripts/5c5dd728/cloudflare-static/email-decode.min.js"></script><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="terrain-index.js"></script>
+<script src="earcut.min.js"></script>
 <script>
 const WEEKDAYS = ["星期日","星期一","星期二","星期三","星期四","星期五","星期六"];
 const DAY_MS = 1100;           // 播放时每天的时长
-let DATA = null, CITY_GEO = null, CHINA = null, SPOTS = [], spotMarkers = [], areas = [], dayFloat = 0, playing = false, rafId = null, selectedCity = null, selectedLayer = null, selectedSpot = null, selectedSpotMarker = null, hlLayer = null, justSelected = false, addMode = false;
+let DATA = null, CHINA = null, SPOTS = [], spotMarkers = [], areas = [], countySearch = [], dayFloat = 0, playing = false, rafId = null, selectedCity = null, selectedLayer = null, selectedSpot = null, selectedSpotMarker = null, selectedSpotDot = null, hlLayer = null, justSelected = false, addMode = false, hoverCity = null, hoverSpot = null;
+const cityFeatureByName = new Map();
+let mapMode = "county", hourFloat = 0, particleMeta = null, particleData = null, particleMeans = null, particleLoading = null;
+let cloudParticleLayer = null, satelliteLayer = null, baseChinaLayer = null, provOutlineLayer = null, cityOutlineLayer = null;
+let majorLabelLayer = null, cityLabelLayer = null, spotLabelLayer = null, countyLabelLayer = null, particleDrawQueued = false, satelliteWarned = false;
+let applySpotRadii = ()=>{};
+const weatherLabelActions = new WeakMap();
+const HOUR_MS = 220;
 
+/* 全局样式配置（样式与渲染分离：改外观只改这里，渲染代码只读配置） */
+const STYLE = {
+  cloudStops: [[0,[246,207,69]],[25,[200,185,143]],[50,[168,176,184]],[75,[110,127,144]],[100,[49,64,79]]],
+  county:   { stroke:"rgba(255,255,255,.55)", weight:0.4, noDataFill:"#e5e5de", fillOpacity:1, hoverDim:0.80, selDim:0.62, hoverStroke:"#111", hoverWeight:1.6 },
+  cityOutline:{ color:"#141414", weight:1.1, opacity:0.55 },
+  terrain:  { opacity:0.85 },
+  highlight:{ color:"#FF5F1F", weight:2.5 },
+};
 /* 云量配色：金黄(晴) → 灰 → 深蓝灰(阴) */
-const STOPS = [[0,[246,207,69]],[25,[200,185,143]],[50,[168,176,184]],[75,[110,127,144]],[100,[49,64,79]]];
 function cloudColor(c){
   c = Math.max(0, Math.min(100, c));
-  for(let i=0;i<STOPS.length-1;i++){
-    const [p0,rgb0] = STOPS[i], [p1,rgb1] = STOPS[i+1];
+  const S = STYLE.cloudStops;
+  for(let i=0;i<S.length-1;i++){
+    const [p0,rgb0] = S[i], [p1,rgb1] = S[i+1];
     if(c >= p0 && c <= p1){
       const t = (c - p0) / (p1 - p0);
       const r = Math.round(rgb0[0]+(rgb1[0]-rgb0[0])*t);
@@ -420,6 +600,35 @@ function cloudColor(c){
   return "rgb(49,64,79)";
 }
 const cloudWord = c => c<=20 ? "晴" : c<=50 ? "少云" : c<=80 ? "多云" : "阴";
+/* ---------- 云层切换（仅影响地图着色，不影响 tooltip 与详情面板） ---------- */
+let cloudLayer = "all";   // all | low | mid | high
+const CITY_KEY = { all:"cloud", low:"cl", mid:"cm", high:"ch" };
+const SPOT_KEY = { all:"daily", low:"dl", mid:"dm", high:"dh" };
+const cityArr = c => c[CITY_KEY[cloudLayer]] || c.cloud;
+const spotArr = s => s[SPOT_KEY[cloudLayer]] || s.daily;
+/* tooltip：综合 + 高/中/低三层，均为柱状条（按数值取地图同款渐变色）+ 数值，同列对齐；与当前 tab 无关 */
+function layerTipHTML(name, cloud, cl, cm, ch, extra){
+  const bar = v => `<div class="bar"><i style="width:${v}%;background:${cloudColor(v)}"></i></div>`;
+  const T = Math.round(curVal(cloud));
+  let h = `<b>${name}</b>`;
+  if(extra) h += `<span style="color:#bbb;font-size:11px"> · ${extra}</span>`;
+  h += `<div class="ctip">` +
+    `<div class="lb">综合</div>${bar(T)}<div class="vv">${T}%</div>`;
+  if(cl && cm && ch){
+    const lo = Math.round(curVal(cl)), mi = Math.round(curVal(cm)), hi = Math.round(curVal(ch));
+    h += `<div class="lb">高云</div>${bar(hi)}<div class="vv">${hi}%</div>` +
+         `<div class="lb">中云</div>${bar(mi)}<div class="vv">${mi}%</div>` +
+         `<div class="lb">低云</div>${bar(lo)}<div class="vv">${lo}%</div>` +
+         `<div class="alt">高云&gt;6km · 中云2-6km · 低云&lt;2km · 当日均值</div>`;
+  }
+  h += `</div>`;
+  return h;
+}
+/* 全局最多一个 tooltip：打开前关闭其它所有 */
+function closeOtherTips(cur){
+  areas.forEach(a=>{ if(a.layer !== cur) a.layer.closeTooltip(); });
+  spotMarkers.forEach(r=>{ if(r.m !== cur) r.m.closeTooltip(); });
+}
 /* WMO 天气代码 → 中文 */
 const WMAP = {0:"晴",1:"少云",2:"多云",3:"阴",45:"雾",48:"雾",51:"毛毛雨",53:"毛毛雨",55:"毛毛雨",56:"冻雨",57:"冻雨",61:"小雨",63:"中雨",65:"大雨",66:"冻雨",67:"冻雨",71:"小雪",73:"中雪",75:"大雪",77:"雪",80:"阵雨",81:"阵雨",82:"暴雨",85:"阵雪",86:"阵雪",95:"雷暴",96:"雷暴",99:"雷暴"};
 const wtext = c => WMAP[c] || "多云";
@@ -434,10 +643,34 @@ function dayWeatherSpot(s, i){
 }
 
 const map = L.map("map", {
-  center:[34.5, 106], zoom:4.2, minZoom:3, maxZoom:9,
+  center:[34.5, 106], zoom:4.2, minZoom:3, maxZoom:11,
   zoomControl:false, attributionControl:false, zoomSnap:0.2
 });
 L.control.zoom({position:"bottomleft"}).addTo(map);
+function updateZoomLevel(){
+  const z = map.getZoom(), min = map.getMinZoom(), max = map.getMaxZoom();
+  const pct = max > min ? Math.max(0,Math.min(100,(z-min)/(max-min)*100)) : 100;
+  document.getElementById("zoomLevelValue").textContent = z.toFixed(1);
+  document.getElementById("zoomLevelFill").style.width = pct + "%";
+  document.getElementById("zoomLevelMin").textContent = min;
+  document.getElementById("zoomLevelMax").textContent = max;
+  const meter = document.getElementById("zoomLevel");
+  meter.setAttribute("aria-valuemin",min); meter.setAttribute("aria-valuemax",max);
+  meter.setAttribute("aria-valuenow",z.toFixed(1));
+  meter.setAttribute("aria-valuetext",`当前 ${z.toFixed(1)} 级，范围 ${min} 至 ${max} 级`);
+}
+map.on("zoom zoomend",updateZoomLevel);
+updateZoomLevel();
+// 云场模式的卫星底图、云量网格与文字标注
+map.createPane("satellitePane");
+map.getPane("satellitePane").style.zIndex = 190;
+map.createPane("cloudParticlePane");
+map.getPane("cloudParticlePane").style.zIndex = 395;
+map.createPane("labelPane");
+map.getPane("labelPane").style.zIndex = 460;
+// 预渲染透明地形：县级填色之上、行政边界之下
+map.createPane("terrainPane");
+map.getPane("terrainPane").style.zIndex = 410;
 // 地点独立图层，避免行政区 hover 置顶后遮挡点击
 map.createPane("spotsPane");
 map.getPane("spotsPane").style.zIndex = 450;
@@ -448,58 +681,591 @@ map.getPane("provPane").style.zIndex = 420;
 map.createPane("hlPane");
 map.getPane("hlPane").style.zIndex = 445;
 
-Promise.all([fetch("data.json").then(r=>r.json()), fetch("china.json").then(r=>r.json()), fetch("cities_geo.json").then(r=>r.json()), fetch("spots.json").then(r=>r.json())])
-  .then(([d, china, citiesGeo, spots])=>{
+Promise.all([fetch("data.json?v=20261228-1720",{cache:"no-cache"}).then(r=>r.json()), fetch("china.json").then(r=>r.json()), fetch("spots.json?v=20261228-1720",{cache:"no-cache"}).then(r=>r.json()), fetch("counties.json").then(r=>r.json()).catch(()=>null), fetch("counties_data.json?v=20261228-1720",{cache:"no-cache"}).then(r=>r.ok?r.json():null).catch(()=>null), fetch("cities_geo.json").then(r=>r.ok?r.json():null).catch(()=>null)])
+  .then(([d, china, spots, countiesTopo, countyWx, citiesGeo])=>{
     DATA = d;
     CHINA = china;
-    L.geoJSON(china, {
+    baseChinaLayer = L.geoJSON(china, {
       style:{ color:"#c4c4ba", weight:1, fillColor:"#eeeeE7", fillOpacity:1 },
       interactive:false
     }).addTo(map);
-    CITY_GEO = citiesGeo;
     SPOTS = spots;
     init();
+    initOverlays(countiesTopo, countyWx, citiesGeo);
   });
 
-function init(){
-  // 行政边界填色
-  const cloudByName = {};
-  DATA.cities.forEach(c => cloudByName[c.name] = c.cloud);
-  const areaLayer = L.geoJSON(CITY_GEO, {
-    style: f => {
-      const cl = cloudByName[f.properties.name];
-      return {
-        fillColor: cl ? cloudColor(cl[0]) : "#e5e5de",
-        color: "rgba(255,255,255,.85)", weight: 0.6,
-        fillOpacity: 1, opacity: 1
-      };
-    },
-    onEachFeature: (f, layer) => {
-      const cloud = cloudByName[f.properties.name];
-      if (!cloud) return;
-      const name = f.properties.name;
-      areas.push({layer, name, cloud, feature:f});
-      layer.bindTooltip(
-        `<b>${name}</b><br>云量 ${cloud[0]}% · ${cloudWord(cloud[0])}`,
-        {className:"city-tip", direction:"top", sticky:true}
-      );
-      layer.on({
-        mouseover: ()=>{
-          if(layer !== selectedLayer){ layer.setStyle({weight:1.6, color:"#111"}); }
-          layer.bringToFront();
-          // 悬停时按当前时间轴位置刷新提示内容（避免停留在第1天数据）
-          const v = curVal(cloud);
-          layer.getTooltip().setContent(`<b>${name}</b><br>云量 ${Math.round(v)}% · ${cloudWord(v)}`);
-          hoverCloud = cloud; refreshLegendInd();
-        },
-        mouseout: ()=>{ if(layer !== selectedLayer) layer.setStyle({weight:0.6, color:"rgba(255,255,255,.85)"}); hoverCloud = null; refreshLegendInd(); },
-        click: ()=>{ if(addMode) return; showCity(name, cloud); }
-      });
-    }
-  }).addTo(map);
+/* ---------- 地形叠加层 ---------- */
+let terrainLayer = null, terrainCredit = null, countyFillLayer = null, cntyFillRenderer = null;
+const ovState = (()=>{ try{ return JSON.parse(localStorage.getItem("ovToggles")||"{}"); }catch(e){ return {}; } })();
+function saveOv(){ try{ localStorage.setItem("ovToggles", JSON.stringify({t:terrainOn()})); }catch(e){} }
+function terrainOn(){ const el = document.getElementById("terrainToggle"); return el ? el.checked : false; }
 
-  // 省界描边（叠在城市填色之上）
-  L.geoJSON(CHINA, {
+/* 本地预渲染透明晕渲：同源加载，不再要求用户直连海外高程服务。
+   同一列的 512px WebP 瓦片合并为静态资源包，避免全国瓦片造成大量小文件请求。
+   浏览器只下载当前视野涉及的列；平地透明，阴影与高光直接叠加。 */
+const EMPTY_TERRAIN_TILE = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+const TERRAIN_PACK_CACHE = new Map(), TERRAIN_PACK_CACHE_LIMIT = 32;
+function hasTerrainTile(z,x,y){
+  const runs = TERRAIN_TILE_INDEX[z] && TERRAIN_TILE_INDEX[z][x];
+  return !!(runs && runs.some(range => y >= range[0] && y <= range[1]));
+}
+function loadTerrainPack(z,x){
+  const key = `${z}/${x}`;
+  const cached = TERRAIN_PACK_CACHE.get(key);
+  if(cached){
+    TERRAIN_PACK_CACHE.delete(key); TERRAIN_PACK_CACHE.set(key,cached);
+    return Promise.resolve(cached);
+  }
+  const pending = fetch(`https://tangchanglinwindy.ok.kimi.link/terrain-packs/${z}/${x}.pack`)
+    .then(r=>{ if(!r.ok) throw new Error(`地形资源包 ${r.status}`); return r.arrayBuffer(); })
+    .then(buffer=>{
+      const magic = new TextDecoder().decode(new Uint8Array(buffer,0,8));
+      if(magic !== "CNRELIEF") throw new Error("地形资源包格式错误");
+      const headerLength = new DataView(buffer).getUint32(8,true);
+      const header = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer,12,headerLength)));
+      const pack = {buffer, entries:new Map(header.t.map(e=>[e[0],[e[1],e[2]]]))};
+      TERRAIN_PACK_CACHE.set(key,pack);
+      while(TERRAIN_PACK_CACHE.size > TERRAIN_PACK_CACHE_LIMIT)
+        TERRAIN_PACK_CACHE.delete(TERRAIN_PACK_CACHE.keys().next().value);
+      return pack;
+    })
+    .catch(error=>{ TERRAIN_PACK_CACHE.delete(key); throw error; });
+  TERRAIN_PACK_CACHE.set(key,pending);
+  return pending;
+}
+function createTerrainTiles(){
+  const layer = L.tileLayer("", {
+    pane:"terrainPane",
+    tileSize:512,
+    bounds:[[3.5,72],[54.5,136]],
+    minZoom:3,
+    maxZoom:11,
+    maxNativeZoom:11,
+    noWrap:true,
+    keepBuffer:1,
+    updateWhenZooming:false,
+    opacity:STYLE.terrain.opacity,
+    attribution:'地形：<a href="https://mapterhorn.com/attribution/" target="_blank" rel="noopener">Mapterhorn</a>'
+  });
+  layer.createTile = function(coords,done){
+    const tile = document.createElement("img");
+    tile.alt = ""; tile.setAttribute("role","presentation");
+    tile.addEventListener("load",()=>done(null,tile),{once:true});
+    tile.addEventListener("error",()=>done(new Error("地形瓦片加载失败"),tile),{once:true});
+    if(!hasTerrainTile(coords.z,coords.x,coords.y)){
+      tile.src = EMPTY_TERRAIN_TILE;
+      return tile;
+    }
+    loadTerrainPack(coords.z,coords.x).then(pack=>{
+      const entry = pack.entries.get(coords.y);
+      if(!entry) throw new Error(`地形瓦片缺失 ${coords.z}/${coords.x}/${coords.y}`);
+      const bytes = pack.buffer.slice(entry[0],entry[0]+entry[1]);
+      tile.src = URL.createObjectURL(new Blob([bytes],{type:"image/webp"}));
+    }).catch(error=>done(error,tile));
+    return tile;
+  };
+  layer.on("tileunload",e=>{
+    if(e.tile.src.startsWith("blob:")) URL.revokeObjectURL(e.tile.src);
+  });
+  return layer;
+}
+
+/* TopoJSON 解码（量化+共享弧段 → GeoJSON FeatureCollection） */
+function topoToGeo(t){
+  const tf = t.transform, sx = tf.scale[0], sy = tf.scale[1], tx = tf.translate[0], ty = tf.translate[1];
+  const arcs = t.arcs.map(arc=>{
+    let x = 0, y = 0;
+    return arc.map(p=>{ x += p[0]; y += p[1]; return [x*sx+tx, y*sy+ty]; });
+  });
+  const ring = idxs => {
+    // 拼接多个弧段为完整环，去除接头处的重复点
+    let pts = [];
+    for(const i of idxs){
+      const a = i >= 0 ? arcs[i] : arcs[~i].slice().reverse();
+      if(pts.length){
+        const l = pts[pts.length-1];
+        if(l[0] === a[0][0] && l[1] === a[0][1]) pts = pts.concat(a.slice(1));
+        else pts = pts.concat(a);
+      } else pts = pts.concat(a);
+    }
+    return pts;
+  };
+  const geoms = t.objects.data.geometries.map(g=>{
+    let coords;
+    if(g.type === "Polygon") coords = g.arcs.map(ring);
+    else coords = g.arcs.map(poly => poly.map(ring));
+    return {type:"Feature", properties:g.properties, geometry:{type:g.type, coordinates:coords}};
+  });
+  return {type:"FeatureCollection", features:geoms};
+}
+
+/* ================= 县级填色 WebGL 渲染层（GPU 管线） =================
+   架构：数据（三角化几何 + 数据纹理）与样式（uniform）分离
+   - 几何：解码后的 GeoJSON → earcut 三角化 → 静态顶点缓冲，一次上传
+   - 数据：每县 11 天 × (综合/低/中/高) 云量 → RGBA 数据纹理
+   - 播放 / 切层 / 悬停 / 选中：只改 uniform，GPU 一帧画完全部 2875 县
+   - 交互：CPU 侧 bbox + 射线法拾取（比 GPU 读像素简单且够用）
+   返回 null 表示 WebGL 不可用，调用方回退 Leaflet Canvas 渲染 */
+let countyGL = null;
+function CountyGLRenderer(entries){
+  /* entries: [{f:GeoJSONFeature, c:数据对象或null, nm:显示名}]，顺序即县索引 */
+  const canvas = document.createElement("canvas");
+  canvas.style.cssText = "position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;";
+  /* 固定尺寸位图（初始化时一次性设置，之后永不改宽高）：
+     运行期改 canvas.width/height 会重建位图，多种内核（含 iOS Safari/SwiftShader）此后合成器仍显示旧贴图，
+     造成填充层与线框层错位。固定位图 + CSS 拉伸可彻底避开该触发条件；2048² 在 dpr≤2 时与原清晰度一致 */
+  const BW = 2048, BH = 2048;
+  canvas.width = BW; canvas.height = BH;
+  const gl = canvas.getContext("webgl", {antialias:true, alpha:true, preserveDrawingBuffer:true});
+  if(!gl || !window.earcut) return null;
+  const N = entries.length, DAYS = 11;
+
+  /* ---- 着色器 ---- */
+  const VSRC = `
+    attribute vec2 aMerc;
+    attribute float aIdx;
+    uniform vec2 uCenter;
+    uniform float uScale;
+    uniform vec2 uSize;
+    varying float vIdx;
+    void main(){
+      vIdx = aIdx;
+      vec2 px = (aMerc - uCenter) * uScale;
+      gl_Position = vec4(px.x / (uSize.x * 0.5), -px.y / (uSize.y * 0.5), 0.0, 1.0);
+    }`;
+  const FSRC = `
+    precision mediump float;
+    varying float vIdx;
+    uniform sampler2D uWx;
+    uniform sampler2D uFlag;   /* 每县是否有数据：R=1 有, 0 无 */
+    uniform float uDay;      /* 0..10，含小数 = 播放插值 */
+    uniform float uChannel;  /* 0综合 1低 2中 3高 */
+    uniform vec2 uTexSize;   /* (宽=县数, 高=天数) */
+    uniform float uHover;
+    uniform float uSel;
+    uniform float uHoverDim;
+    uniform float uSelDim;
+    uniform vec3 uStops[5];
+    uniform float uPos[5];
+    uniform vec3 uNoData;
+    float pickCh(vec4 v, float ch){
+      return ch < 0.5 ? v.x : ch < 1.5 ? v.y : ch < 2.5 ? v.z : v.w;
+    }
+    vec3 ramp(float c){
+      for(int i = 0; i < 4; i++){
+        if(c <= uPos[i+1]){
+          float t = clamp((c - uPos[i]) / (uPos[i+1] - uPos[i]), 0.0, 1.0);
+          return mix(uStops[i], uStops[i+1], t);
+        }
+      }
+      return uStops[4];
+    }
+    void main(){
+      float u = (vIdx + 0.5) / uTexSize.x;
+      float d = clamp(uDay, 0.0, uTexSize.y - 1.0);
+      float v0 = (floor(d) + 0.5) / uTexSize.y;
+      float v1 = (min(floor(d) + 1.0, uTexSize.y - 1.0) + 0.5) / uTexSize.y;
+      vec4 a = texture2D(uWx, vec2(u, v0));
+      vec4 b = texture2D(uWx, vec2(u, v1));
+      if(texture2D(uFlag, vec2(u, 0.5)).r < 0.5){ gl_FragColor = vec4(uNoData, 1.0); return; }
+      float val = mix(pickCh(a, uChannel), pickCh(b, uChannel), fract(d)) * 100.0;
+      vec3 col = ramp(clamp(val, 0.0, 100.0));
+      if(abs(vIdx - uHover) < 0.5) col *= uHoverDim;
+      if(abs(vIdx - uSel)   < 0.5) col *= uSelDim;
+      gl_FragColor = vec4(col, 1.0);
+    }`;
+  function compile(type, src){
+    const s = gl.createShader(type);
+    gl.shaderSource(s, src); gl.compileShader(s);
+    if(!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s) || "shader");
+    return s;
+  }
+  const prog = gl.createProgram();
+  gl.attachShader(prog, compile(gl.VERTEX_SHADER, VSRC));
+  gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, FSRC));
+  gl.linkProgram(prog);
+  if(!gl.getProgramParameter(prog, gl.LINK_STATUS)) return null;
+  gl.useProgram(prog);
+  const U = n => gl.getUniformLocation(prog, n);
+
+  /* ---- 几何三角化 + 拾取索引 ---- */
+  const mercY = lat => {
+    const s = Math.sin(lat * Math.PI / 180);
+    return 0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI);
+  };
+  const posArr = [], idxArr = [], triArr = [];
+  const picks = [];   // [{bbox:[w,s,e,n], rings:[[lon,lat...]...]}]，与县索引同序
+  let vtxBase = 0;
+  entries.forEach(en => {
+    const g = en.f.geometry;
+    const polys = g.type === "Polygon" ? [g.coordinates] : g.coordinates;
+    const prings = [];
+    polys.forEach(rings => {
+      const flat = [], holes = [];
+      rings.forEach((ring, ri) => {
+        if(!Array.isArray(ring) || ring.length < 4) return;
+        if(ri > 0) holes.push(flat.length / 2);
+        for(const pt of ring){
+          if(!Array.isArray(pt) || pt.length < 2 || !isFinite(pt[0]) || !isFinite(pt[1])) continue;
+          flat.push((pt[0] + 180) / 360, mercY(pt[1]));
+        }
+        prings.push(ring);
+      });
+      if(flat.length < 6) return;
+      const tr = earcut(flat, holes.length ? holes : null);
+      const base = vtxBase;
+      for(let i = 0; i < flat.length; i += 2){
+        posArr.push(flat[i], flat[i + 1]);
+        idxArr.push(picks.length);   // 县索引 = picks.length（当前）
+      }
+      for(let i = 0; i < tr.length; i++) triArr.push(base + tr[i]);
+      vtxBase += flat.length / 2;
+    });
+    // 拾取 bbox（经纬度）
+    let w = 180, s = 90, e = -180, n = -90;
+    prings.forEach(ring => ring.forEach(pt => {
+      if(pt[0] < w) w = pt[0]; if(pt[0] > e) e = pt[0];
+      if(pt[1] < s) s = pt[1]; if(pt[1] > n) n = pt[1];
+    }));
+    picks.push({bbox:[w, s, e, n], rings:prings});
+  });
+  const posF = new Float32Array(posArr);
+  const idxF = new Float32Array(idxArr);
+  let triU;
+  if(triArr.length < 65536){
+    triU = new Uint16Array(triArr);
+  }else{
+    /* WebGL1 中 UNSIGNED_INT 索引需要扩展支持 */
+    if(!gl.getExtension("OES_element_index_uint")) return null;
+    triU = new Uint32Array(triArr);
+  }
+  const vbo = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+  gl.bufferData(gl.ARRAY_BUFFER, posF.byteLength + idxF.byteLength, gl.STATIC_DRAW);
+  gl.bufferSubData(gl.ARRAY_BUFFER, 0, posF);
+  gl.bufferSubData(gl.ARRAY_BUFFER, posF.byteLength, idxF);
+  const aMerc = gl.getAttribLocation(prog, "aMerc");
+  gl.enableVertexAttribArray(aMerc);
+  gl.vertexAttribPointer(aMerc, 2, gl.FLOAT, false, 0, 0);
+  const aIdx = gl.getAttribLocation(prog, "aIdx");
+  gl.enableVertexAttribArray(aIdx);
+  gl.vertexAttribPointer(aIdx, 1, gl.FLOAT, false, 0, posF.byteLength);
+  const ibo = gl.createBuffer();
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo);
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, triU, gl.STATIC_DRAW);
+
+  /* ---- 云量数据纹理 ---- */
+  const TW = 1 << Math.ceil(Math.log2(Math.max(2, N)));
+  const texData = new Uint8Array(TW * DAYS * 4);
+  const norm = v => Math.max(0, Math.min(255, Math.round((v || 0) / 100 * 255)));
+  entries.forEach((en, ci) => {
+    const c = en.c;
+    if(!c || !c.cloud || c.cloud.length < DAYS) return;
+    for(let d = 0; d < DAYS; d++){
+      const o = (d * TW + ci) * 4;
+      texData[o]     = norm(c.cloud[d]);
+      texData[o + 1] = norm(c.cl ? c.cl[d] : 0);
+      texData[o + 2] = norm(c.cm ? c.cm[d] : 0);
+      texData[o + 3] = norm(c.ch ? c.ch[d] : 0);
+    }
+  });
+  const tex = gl.createTexture();
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, TW, DAYS, 0, gl.RGBA, gl.UNSIGNED_BYTE, texData);
+  // 数据标记纹理（1×TW：该县是否有数据）
+  const flagData = new Uint8Array(TW * 4);
+  entries.forEach((en, ci) => {
+    if(en.c && en.c.cloud && en.c.cloud.length >= DAYS){ flagData[ci*4] = 255; }
+  });
+  const texFlag = gl.createTexture();
+  gl.activeTexture(gl.TEXTURE1);
+  gl.bindTexture(gl.TEXTURE_2D, texFlag);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, TW, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, flagData);
+  gl.activeTexture(gl.TEXTURE0);
+
+  /* ---- 样式 uniform（全部来自 STYLE，渲染代码不硬编码颜色） ---- */
+  const stops = STYLE.cloudStops;
+  gl.uniform3fv(U("uStops[0]"), new Float32Array(stops.flatMap(s => [s[1][0]/255, s[1][1]/255, s[1][2]/255])));
+  gl.uniform1fv(U("uPos[0]"), new Float32Array(stops.map(s => s[0])));
+  gl.uniform3f(U("uNoData"), 0xe5/255, 0xe5/255, 0xde/255);
+  gl.uniform1f(U("uHoverDim"), STYLE.county.hoverDim);
+  gl.uniform1f(U("uSelDim"), STYLE.county.selDim);
+  gl.uniform1i(U("uWx"), 0);
+  gl.uniform1i(U("uFlag"), 1);
+  gl.uniform2f(U("uTexSize"), TW, DAYS);
+  const uCenter = U("uCenter"), uScale = U("uScale"), uSize = U("uSize"),
+        uDay = U("uDay"), uChannel = U("uChannel"),
+        uHover = U("uHover"), uSel = U("uSel");
+
+  /* ---- 状态与绘制 ---- */
+  const state = { day:0, channel:0, hover:-1, sel:-1 };
+  let rafPending = false;
+  /* 画布内容的原点必须与 Leaflet 的 pixelOrigin 一致。纯拖动结束后 mapPane 的累计位移
+     和 pixelOrigin 通常仍保留，不能在此刻直接用实时 getCenter()，否则会把拖动位移算两次 */
+  const originCenter = z => map.unproject(map.getPixelOrigin().add(map.getSize().divideBy(2)), z);
+  const view = {center: originCenter(map.getZoom()), zoom: map.getZoom()};
+  function render(v){
+    rafPending = false;
+    const size = map.getSize();
+    /* 自定义 pane 无固有尺寸，需显式同步 CSS 大小，否则画布在页面上为 0×0 */
+    const cssW = size.x + "px", cssH = size.y + "px";
+    if(canvas.style.width !== cssW) canvas.style.width = cssW;
+    if(canvas.style.height !== cssH) canvas.style.height = cssH;
+    gl.viewport(0, 0, BW, BH);
+    const c = (v && v.center) ? v.center : view.center;
+    const z = (v && v.zoom != null) ? v.zoom : view.zoom;
+    gl.uniform2f(uCenter, (c.lng + 180) / 360, mercY(c.lat));
+    gl.uniform1f(uScale, 256 * Math.pow(2, z));
+    gl.uniform2f(uSize, size.x, size.y);
+    gl.uniform1f(uDay, state.day);
+    gl.uniform1f(uChannel, state.channel);
+    gl.uniform1f(uHover, state.hover);
+    gl.uniform1f(uSel, state.sel);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.drawElements(gl.TRIANGLES, triU.length, triU instanceof Uint16Array ? gl.UNSIGNED_SHORT : gl.UNSIGNED_INT, 0);
+    gl.flush();
+  }
+  function schedule(){ if(!rafPending){ rafPending = true; requestAnimationFrame(render); } }
+
+  map.getPane("cntyPane").appendChild(canvas);
+  canvas.style.transformOrigin = "0 0";
+  canvas.style.willChange = "transform";   // 保持独立合成层，避免缩放/旋转后画布贴图不刷新（iOS Safari 常见）
+  /* 拖动中正常重绘；每次同步都从 Leaflet 实际保留的 pixelOrigin 反推中心，
+     因而无论 mapPane 是否在拖动结束后复位，都不会重复叠加平移 */
+  const dblRender = ()=>{ render(); requestAnimationFrame(()=>render()); };
+  const syncView = ()=>{
+    view.zoom = map.getZoom();
+    view.center = originCenter(view.zoom);
+  };
+  map.on("move", schedule);
+  map.on("moveend", ()=>{ syncView(); dblRender(); });
+  map.on("resize", ()=>{ syncView(); dblRender(); });
+  /* 缩放动画使用事件携带的目标中心与级别，与 SVG 线框保持同一投影；
+     结束时先清 transform 再连画两帧，避免 WebKit 同帧清 transform 与提交画面时丢帧 */
+  map.on("zoomend", ()=>{
+    canvas.style.transform = "";
+    syncView();
+    dblRender();
+  });
+  map.on("zoomanim", e=>{
+    const scale = map.getZoomScale(e.zoom);
+    const offset = map._getCenterOffset(e.zoom).multiplyBy(-scale).subtract(map._getMapPanePos());
+    L.DomUtil.setTransform(canvas, offset, scale);
+    render({center:e.center, zoom:e.zoom});
+  });
+
+  /* ---- CPU 拾取 + 悬停/点击 ---- */
+  function pick(latlng){
+    const {lng, lat} = latlng;
+    for(let ci = 0; ci < picks.length; ci++){
+      const b = picks[ci].bbox;
+      if(lng < b[0] || lng > b[2] || lat < b[1] || lat > b[3]) continue;
+      let inside = false;
+      for(const ring of picks[ci].rings){
+        for(let i = 0, j = ring.length - 1; i < ring.length; j = i++){
+          const yi = ring[i][1], yj = ring[j][1];
+          if((yi > lat) !== (yj > lat) &&
+             lng < (ring[j][0] - ring[i][0]) * (lat - yi) / (yj - yi) + ring[i][0]) inside = !inside;
+        }
+      }
+      if(inside) return ci;
+    }
+    return -1;
+  }
+  const tip = L.tooltip({className:"city-tip", direction:"top", sticky:true});
+  let tipOpen = false, tipCi = -1;
+  function setHover(ci, latlng){
+    if(ci === state.hover && ci < 0) return;
+    state.hover = ci;
+    tipCi = ci;
+    if(ci >= 0 && entries[ci].c){
+      const en = entries[ci];
+      hoverCity = en.c; hoverCloud = cityArr(en.c); refreshLegendInd();
+      if(latlng){
+        tip.setContent(layerTipHTML(en.nm, en.c.cloud, en.c.cl, en.c.cm, en.c.ch));
+        tip.setLatLng(latlng);
+        if(!tipOpen){ tip.addTo(map); tipOpen = true; }
+      }
+    } else {
+      hoverCity = null; hoverCloud = null; refreshLegendInd();
+      if(tipOpen){ tip.remove(); tipOpen = false; }
+    }
+    schedule();
+  }
+  function refreshTip(){
+    if(tipOpen && tipCi >= 0 && entries[tipCi].c){
+      const en = entries[tipCi];
+      tip.setContent(layerTipHTML(en.nm, en.c.cloud, en.c.cl, en.c.cm, en.c.ch));
+    }
+  }
+  map.on("mousemove", e=>{
+    if(addMode){ if(state.hover >= 0) setHover(-1); return; }
+    const ci = pick(e.latlng);
+    if(ci !== state.hover) setHover(ci, e.latlng);
+  });
+  map.on("mouseout", ()=> setHover(-1));
+  map.on("click", e=>{
+    if(addMode) return;
+    const ci = pick(e.latlng);
+    if(ci >= 0 && entries[ci].c){
+      state.sel = ci;
+      schedule();
+      showCity(entries[ci].nm, entries[ci].c);
+    }
+  });
+
+  schedule();
+  return {
+    setDayFloat(d){ state.day = d; schedule(); },
+    setChannel(k){ state.channel = {cloud:0, cl:1, cm:2, ch:3}[k] || 0; schedule(); },
+    setSel(ci){ state.sel = ci; schedule(); },
+    refreshTip,
+    resize: schedule
+  };
+}
+
+function initOverlays(countiesTopo, countyWx, citiesGeo){
+  // 恢复上次开关状态
+  if(ovState.t !== undefined){ const el = document.getElementById("terrainToggle"); if(el) el.checked = !!ovState.t; }
+  // 地形
+  if(!terrainCredit) terrainCredit = L.control.attribution({position:"bottomright", prefix:false}).addTo(map);
+  terrainLayer = createTerrainTiles();
+  if(terrainOn()) terrainLayer.addTo(map);
+  if(countiesTopo){
+    const geo = topoToGeo(countiesTopo);
+    // 县级填色层：逐县独立数据填色，悬浮/点击窗口名称格式 "XX市-XX县"
+    map.createPane("cntyPane");
+    map.getPane("cntyPane").style.zIndex = 405;   // 在底图之上、透明地形之下
+    const cityByName = {};
+    DATA.cities.forEach(c => cityByName[c.name] = c);
+    const countyByAd = new Map();
+    if(countyWx && countyWx.features){
+      countyWx.features.forEach(c => { if(c.cloud) countyByAd.set(c.adcode, c); });
+    }
+    // 县数据缺失时回退到所属市数据
+    const dataOf = f => countyByAd.get(f.properties.adcode) || cityByName[f.properties.city] || null;
+    const dispName = f => {
+      const city = f.properties.city, name = f.properties.name;
+      return city === name ? name : city + "-" + name;
+    };
+    const seenAdc = new Set();
+    const feats = geo.features.filter(f => {
+      const a = f.properties.adcode;
+      if(a == null || seenAdc.has(a)) return false;
+      seenAdc.add(a); return true;
+    });
+    // 数据装配：填色恢复 V18 的 Leaflet Canvas + GeoJSON 实现，不启用 WebGL 管线
+    const entries = feats.map(f => ({f, c:dataOf(f), nm:dispName(f)}));
+    countyGL = null;
+    if(countyGL){
+      entries.forEach((en, ci) => { if(en.c) areas.push({name:en.nm, c:en.c, cloud:en.c.cloud, feature:en.f, ci}); });
+    } else {
+      const cntyCanvas = L.canvas({pane:"cntyPane"});
+      cntyFillRenderer = cntyCanvas;
+      countyFillLayer = L.geoJSON({type:"FeatureCollection", features:feats}, {
+        pane:"cntyPane",
+        renderer: cntyCanvas,
+        style: f => {
+          const c = dataOf(f);
+          return {
+            fillColor: c ? cloudColor(cityArr(c)[0]) : STYLE.county.noDataFill,
+            color: STYLE.county.stroke, weight: STYLE.county.weight,
+            fillOpacity: STYLE.county.fillOpacity, opacity: 1
+          };
+        },
+        onEachFeature: (f, layer) => {
+          const c = dataOf(f);
+          if(!c) return;
+          const nm = dispName(f);
+          areas.push({layer, name:nm, c, cloud:c.cloud, feature:f});
+          layer.bindTooltip(
+            layerTipHTML(nm, c.cloud, c.cl, c.cm, c.ch),
+            {className:"city-tip", direction:"top", sticky:true}
+          );
+          layer.on({
+            mouseover: ()=>{
+              closeOtherTips(layer);   // 同时只保留一个 tooltip
+              if(layer !== selectedLayer){ layer.setStyle({weight:STYLE.county.hoverWeight, color:STYLE.county.hoverStroke}); }
+              layer.bringToFront();
+              layer.getTooltip().setContent(layerTipHTML(nm, c.cloud, c.cl, c.cm, c.ch));
+              if(!layer.isTooltipOpen()) layer.openTooltip();
+              hoverCity = c; hoverCloud = cityArr(c); refreshLegendInd();
+            },
+            mouseout: ()=>{ layer.closeTooltip(); if(layer !== selectedLayer) layer.setStyle({weight:STYLE.county.weight, color:STYLE.county.stroke}); hoverCity = null; hoverCloud = null; refreshLegendInd(); },
+            click: ()=>{ if(addMode) return; closeOtherTips(); showCity(nm, c); }
+          });
+        }
+      }).addTo(map);
+    }
+    // 县区检索索引（搜索框用，与城市重名的除外）
+    const cityNames = new Set(DATA.cities.map(c=>c.name));
+    areas.forEach(a=>{
+      if(!a.c || a.c.lat == null || cityNames.has(a.name)) return;
+      countySearch.push({name:a.name, type:"county", lat:a.c.lat, lon:a.c.lon, cloud:a.c.cloud, c:a.c});
+    });
+    // 地级行政区黑色外框（直辖市辖区、特别行政区除外）；完整边界同时用于城市选中高亮
+    if(citiesGeo && citiesGeo.features){
+      citiesGeo.features.forEach(f => cityFeatureByName.set(f.properties.name, f));
+      const EXCL = new Set(["北京市","天津市","上海市","重庆市","香港特别行政区","澳门特别行政区","台湾省"]);
+      const provOf = {};
+      DATA.cities.forEach(c => provOf[c.name] = c.prov);
+      const cityFeats = citiesGeo.features.filter(f => !EXCL.has(provOf[f.properties.name]));
+      map.createPane("cityPane");
+      map.getPane("cityPane").style.zIndex = 415;
+      cityOutlineLayer = L.geoJSON({type:"FeatureCollection", features:cityFeats}, {
+        pane:"cityPane",
+        style:{ color:STYLE.cityOutline.color, weight:STYLE.cityOutline.weight, opacity:STYLE.cityOutline.opacity, fill:false, interactive:false },
+        interactive:false
+      }).addTo(map);
+    }
+  }
+  // 缩放联动
+  map.on("zoomend", updateOverlayVis);
+  updateOverlayVis();
+  updateCountyLabels();
+  // 开关
+  const bind = (id, fn) => { const el = document.getElementById(id); if(el) el.addEventListener("change", ()=>{ fn(); saveOv(); }); };
+  bind("terrainToggle", ()=>{ terrainOn() ? terrainLayer && terrainLayer.addTo(map) : terrainLayer && terrainLayer.remove(); });
+}
+
+function updateOverlayVis(){
+  const z = map.getZoom();
+  // 全国视图只保留淡地形，避免低级别 DEM 的大尺度起伏压暗云量；放大后恢复完整晕渲强度
+  if(terrainLayer){
+    const reliefStrength = z < 5 ? 0.32 : z >= 8 ? 1 : 0.32 + (z - 5) / 3 * 0.68;
+    terrainLayer.setOpacity(STYLE.terrain.opacity * reliefStrength);
+  }
+}
+
+/* ---------- 手机工具栏右缘渐隐遮罩 ---------- */
+function updateToolbarFade(){
+  const bar = document.querySelector(".toggles"), fade = document.getElementById("toolbarFade");
+  if(!bar || !fade) return;
+  const more = bar.scrollWidth > bar.clientWidth + 2 &&
+               bar.scrollLeft < bar.scrollWidth - bar.clientWidth - 2;
+  fade.classList.toggle("show", more);
+}
+function setupToolbarFade(){
+  const bar = document.querySelector(".toggles");
+  if(!bar) return;
+  bar.addEventListener("scroll", updateToolbarFade, {passive:true});
+  window.addEventListener("resize", updateToolbarFade);
+  requestAnimationFrame(updateToolbarFade);
+}
+
+function init(){
+  // 省界描边（叠在县级填色之上）
+  provOutlineLayer = L.geoJSON(CHINA, {
     pane:"provPane",
     style:{ color:"rgba(17,17,17,.85)", weight:1.3, fill:false, fillOpacity:0 },
     interactive:false
@@ -508,7 +1274,7 @@ function init(){
   // 自然地点标记（地理半径，随地图缩放；含最小像素保护）
   const spotLayer = L.layerGroup().addTo(map);
   function addSpotMarker(s){
-    const tip = `<b>${s.name}</b><br>云量 ${s.daily[0]}% · ${cloudWord(s.daily[0])} · 点击查看逐小时预报`;
+    const tip = layerTipHTML(s.name, s.daily, s.dl, s.dm, s.dh, "点击查看逐小时预报");
     const halo = L.circle([s.lat, s.lon], {   // 固定像素白色外框（1.3px，同省界粗细），兼作点击区
       radius:6800, pane:"spotsPane",
       color:"rgba(255,255,255,.95)", weight:1.3, fill:false, fillOpacity:0,
@@ -516,45 +1282,91 @@ function init(){
     });
     const m = L.circle([s.lat, s.lon], {
       radius:4000, pane:"spotsPane",
-      fillColor:cloudColor(s.daily[0]),
-      color:"rgba(0,0,0,0)", weight:0, fillOpacity:0.95,
+      fillColor:cloudColor(spotArr(s)[0]),
+      color:"rgba(0,0,0,0)", weight:0, fillOpacity:0.55,
       bubblingMouseEvents:false
     });
-    halo.bindTooltip(tip, {className:"city-tip", direction:"top", offset:[0,-4], sticky:true});
+    // 卫星图专用固定像素点：Leaflet 绘制 4px 后缩放为 3px，避免半径取整误差
+    const particleDot = L.circleMarker([s.lat, s.lon], {
+      radius:2, pane:"spotsPane", className:"particle-spot-dot",
+      color:"rgba(0,0,0,0)", weight:0,
+      fillColor:cloudColor(spotArr(s)[0]), fillOpacity:0.55,
+      interactive:false
+    });
+    // 选中时显示的中心点：直径固定 6 像素，颜色、图层和显示时机与高亮描边一致
+    const dot = L.circleMarker([s.lat, s.lon], {
+      radius:3, pane:"spotsPane",
+      color:STYLE.highlight.color, weight:0,
+      fillColor:STYLE.highlight.color, fillOpacity:0,
+      interactive:false
+    });
+    // tooltip 只绑在实心圆 m 上（halo 与 m 同大同心，双绑会产生重复 tooltip）
     m.bindTooltip(tip, {className:"city-tip", direction:"top", offset:[0,-4], sticky:true});
-    const open = ()=>{ if(addMode) return; stopPlay(); showSpot(s); };
-    const hov = ()=>{
-      // 悬停时按当前时间轴位置刷新提示内容
-      const v = curVal(s.daily);
-      const txt = `<b>${s.name}</b><br>云量 ${Math.round(v)}% · ${cloudWord(v)} · 点击查看逐小时预报`;
-      halo.getTooltip().setContent(txt);
-      m.getTooltip().setContent(txt);
-      hoverCloud = s.daily; refreshLegendInd();
+    const open = (e)=>{
+      // 选点模式下，地点圆圈覆盖区也按实际点击位置添加新地点
+      if(addMode){ closeOtherTips(); openAddPopup(e.latlng); return; }
+      stopPlay(); closeOtherTips(); showSpot(s);
     };
-    const unhov = ()=>{ hoverCloud = null; refreshLegendInd(); };
+    const hov = ()=>{
+      closeOtherTips(m);   // 同时只保留一个 tooltip
+      // 悬停时按当前时间轴位置刷新提示内容（始终展示三层云量，与着色 tab 无关）
+      const txt = layerTipHTML(s.name, s.daily, s.dl, s.dm, s.dh, "点击查看逐小时预报");
+      m.getTooltip().setContent(txt);
+      if(!m.isTooltipOpen()) m.openTooltip();
+      hoverSpot = s; hoverCloud = spotArr(s); refreshLegendInd();
+    };
+    const unhov = ()=>{ m.closeTooltip(); hoverSpot = null; hoverCloud = null; refreshLegendInd(); };
     halo.on("click", open);
     m.on("click", open);
     halo.on("mouseover", hov); halo.on("mouseout", unhov);
     m.on("mouseover", hov); m.on("mouseout", unhov);
     spotLayer.addLayer(halo);
     spotLayer.addLayer(m);
-    spotMarkers.push({m, halo, s});
+    spotLayer.addLayer(dot);
+    spotMarkers.push({m, halo, dot, particleDot, s});
   }
   SPOTS.forEach(addSpotMarker);
-  function applySpotRadii(){
-    const p1 = map.containerPointToLatLng([0,0]);
-    const p2 = map.containerPointToLatLng([1,0]);
-    const mpp = Math.max(1, p1.distanceTo(p2));   // 米/像素
-    const inner = 8000;   // 纯地理半径（试验：取消 2px 像素下限）
-    const outer = inner + mpp*1.6;   // 外框紧贴圆点，间距固定约1.6px
-    spotMarkers.forEach(({m, halo})=>{ m.setRadius(outer); halo.setRadius(outer); });   // 填充直达白色外圈
-  }
+  applySpotRadii = function(){
+    const particle = mapMode === "particle";
+    let outer = 0;
+    if(!particle){
+      const p1 = map.containerPointToLatLng([0,0]);
+      const p2 = map.containerPointToLatLng([1,0]);
+      const mpp = Math.max(1, p1.distanceTo(p2));   // 米/像素
+      outer = 4000 + mpp*1.6;   // 县区原地理圆，外框间距约 1.6px
+    }
+    spotMarkers.forEach(({m, halo, dot, particleDot, s})=>{
+      if(particle){
+        if(spotLayer.hasLayer(m)) spotLayer.removeLayer(m);
+        if(spotLayer.hasLayer(halo)) spotLayer.removeLayer(halo);
+        if(!spotLayer.hasLayer(particleDot)) spotLayer.addLayer(particleDot);
+        particleDot.setRadius(2);
+      }else{
+        if(spotLayer.hasLayer(particleDot)) spotLayer.removeLayer(particleDot);
+        if(!spotLayer.hasLayer(m)) spotLayer.addLayer(m);
+        if(!spotLayer.hasLayer(halo)) spotLayer.addLayer(halo);
+        m.setRadius(outer); halo.setRadius(outer); halo.setStyle({weight:1.3});
+      }
+      // 模式切换后，已选地点的高亮始终落在当前可见圆点上
+      if(selectedSpot === s){
+        const active = particle ? particleDot : m;
+        if(selectedSpotMarker && selectedSpotMarker !== active)
+          selectedSpotMarker.setStyle({color:"rgba(0,0,0,0)", weight:0});
+        selectedSpotMarker = active;
+        active.setStyle({color:STYLE.highlight.color, weight:STYLE.highlight.weight});
+        active.bringToFront();
+        if(dot) dot.bringToFront();
+      }
+    });
+  };
   map.on("zoomend", applySpotRadii);
   applySpotRadii();
-  /* 地图点击：选点模式下添加地点，否则点击空白处才清除高亮描边 */
+  /* 地图点击：关闭预览悬浮窗；选点模式下添加地点，否则点击空白处才清除高亮描边 */
   map.on("click", (e)=>{
+    closeOtherTips();
     if(addMode){ openAddPopup(e.latlng); return; }
-    if(!justSelected) clearHighlight();
+    // 详情窗口（城市/地点）打开期间，红色高亮描边始终保留
+    if(!justSelected && !selectedCity && !selectedSpot) clearHighlight();
   });
 
   /* ---------- 地图点选添加地点 ---------- */
@@ -585,7 +1397,21 @@ function init(){
   }
   document.getElementById("spotToggle").addEventListener("change", e=>{
     e.target.checked ? map.addLayer(spotLayer) : map.removeLayer(spotLayer);
+    updateParticleLabels();
+    updateCountyLabels();
   });
+  // 云层着色切换：综合 / 低云 / 中云 / 高云（仅改地图着色，tooltip 始终展示三层）
+  document.querySelectorAll("#layerTabs button").forEach(btn=>{
+    btn.addEventListener("click", ()=>{
+      cloudLayer = btn.dataset.l;
+      document.querySelectorAll("#layerTabs button").forEach(x=>x.classList.toggle("on", x === btn));
+      render(dayFloat);
+      // 悬停中的图例指示标同步到当前云层
+      if(hoverCity){ hoverCloud = cityArr(hoverCity); refreshLegendInd(); }
+      else if(hoverSpot){ hoverCloud = spotArr(hoverSpot); refreshLegendInd(); }
+    });
+  });
+  setupToolbarFade();
   document.getElementById("panelToggle").addEventListener("change", e=>{
     const p = document.querySelector(".panel");
     if(e.target.checked){
@@ -600,56 +1426,239 @@ function init(){
     }
   });
 
-  // 搜索：城市 + 地点
+  // 搜索：城市 + 地点（县区在 countySearch 中，检索时合并）
   const searchIndex = [
-    ...DATA.cities.map(c=>({name:c.name, type:"city", lat:c.lat, lon:c.lon, cloud:c.cloud})),
-    ...SPOTS.map(s=>({name:s.name, type:"spot", lat:s.lat, lon:s.lon, spot:s, cloud:s.daily}))
+    ...DATA.cities.map(c=>({name:c.name, type:"city", lat:c.lat, lon:c.lon, cloud:c.cloud, c})),
+    ...SPOTS.map(s=>({name:s.name, type:"spot", lat:s.lat, lon:s.lon, spot:s, cloud:s.daily})),
   ];
   const sInput = document.getElementById("searchInput");
   const sResults = document.getElementById("searchResults");
   let sMatches = [], sActive = -1;
   function renderSearch(q){
-    sMatches = searchIndex.filter(x=>x.name.includes(q)).slice(0, 8);
+    sMatches = searchIndex.concat(countySearch).filter(x=>x.name.includes(q)).slice(0, 8);
     sActive = sMatches.length ? 0 : -1;
     let html = "";
     if(sMatches.length){
       const day = Math.round(dayFloat);
       html = sMatches.map((x,i)=>{
         const v = x.cloud[Math.min(day, x.cloud.length-1)];
-        const tag = x.type === "spot" ? `<span class="tag spot">地点</span>` : `<span class="tag city">城市</span>`;
+        const tag = x.type === "spot" ? `<span class="tag spot">地点</span>`
+        : x.type === "county" ? `<span class="tag cnty">县区</span>`
+        : `<span class="tag city">城市</span>`;
         return `<div class="sr-item${i===sActive?" active":""}" data-i="${i}">` +
                `<span>${x.name}</span>` +
                `<span style="display:flex;align-items:center;gap:6px">` +
                `<span class="sr-cloud">${v}% ${cloudWord(v)}</span>${tag}</span></div>`;
       }).join("");
     }
-    // 始终提供“添加为新地点”入口
+    // 识别高德/百度分享链接（粘贴即导入）
+    const linkHit = parseMapLink(q);
+    if(linkHit){
+      const label = linkHit.short
+        ? `🔗 导入${linkHit.src}分享${linkHit.name ? "：" + linkHit.name : "链接"}`
+        : `📍 导入${linkHit.src}分享地点：${linkHit.name}`;
+      const coordTxt = linkHit.short ? "点击解析" : `${linkHit.lat.toFixed(4)}, ${linkHit.lon.toFixed(4)}`;
+      html = `<div class="sr-item" data-link="1"><span style="color:#c2571a">${label}</span><span class="sr-cloud">${coordTxt}</span></div>` + html;
+    }
+    // 始终提供“添加为新地点”入口（识别到链接时不显示，避免干扰）
     const safeQ = q.replace(/[<>&"']/g, "");
-    html += `<div class="sr-item" data-add="1"><span style="color:#c2571a">＋ 将“${safeQ}”添加为新地点</span><span class="sr-cloud">实时抓取</span></div>`;
+    if(!linkHit){
+      html += `<div class="sr-item" data-add="1"><span style="color:#c2571a">＋ 将“${safeQ}”添加为新地点</span><span class="sr-cloud">实时抓取</span></div>`;
+    }
     sResults.innerHTML = html;
     sResults.querySelectorAll(".sr-item").forEach(el=>{
       el.addEventListener("mousedown", e=>{
         e.preventDefault();
-        if(el.dataset.add) addFlow(safeQ);
+        if(el.dataset.link) importFlow(linkHit);
+        else if(el.dataset.add) addFlow(safeQ);
         else gotoSearch(sMatches[+el.dataset.i]);
       });
     });
     sResults.style.display = "block";
   }
+  /* ---------- 高德/百度分享链接导入 ---------- */
+  // 坐标转换：GCJ-02（高德）→ WGS-84，BD-09（百度）→ GCJ-02 → WGS-84
+  function _outCN(lon, lat){ return lon < 72.004 || lon > 137.8347 || lat < 0.8293 || lat > 55.8271; }
+  function _tLat(x, y){
+    let r = -100 + 2*x + 3*y + 0.2*y*y + 0.1*x*y + 0.2*Math.sqrt(Math.abs(x));
+    r += (20*Math.sin(6*x*Math.PI) + 20*Math.sin(2*x*Math.PI)) * 2/3;
+    r += (20*Math.sin(y*Math.PI) + 40*Math.sin(y/3*Math.PI)) * 2/3;
+    r += (160*Math.sin(y/12*Math.PI) + 320*Math.sin(y*Math.PI/30)) * 2/3;
+    return r;
+  }
+  function _tLon(x, y){
+    let r = 300 + x + 2*y + 0.1*x*x + 0.1*x*y + 0.1*Math.sqrt(Math.abs(x));
+    r += (20*Math.sin(6*x*Math.PI) + 20*Math.sin(2*x*Math.PI)) * 2/3;
+    r += (20*Math.sin(x*Math.PI) + 40*Math.sin(x/3*Math.PI)) * 2/3;
+    r += (150*Math.sin(x/12*Math.PI) + 300*Math.sin(x/30*Math.PI)) * 2/3;
+    return r;
+  }
+  function gcj2wgs(lon, lat){
+    if(_outCN(lon, lat)) return [lon, lat];
+    const a = 6378245.0, ee = 0.00669342162296594323;
+    let dLat = _tLat(lon-105, lat-35), dLon = _tLon(lon-105, lat-35);
+    const radLat = lat/180*Math.PI;
+    const magic = 1 - ee*Math.sin(radLat)*Math.sin(radLat);
+    const sqrtMagic = Math.sqrt(magic);
+    dLat = (dLat*180) / ((a*(1-ee))/(magic*sqrtMagic)*Math.PI);
+    dLon = (dLon*180) / (a/sqrtMagic*Math.cos(radLat)*Math.PI);
+    return [lon - dLon, lat - dLat];
+  }
+  function bd2gcj(lon, lat){
+    const x = lon - 0.0065, y = lat - 0.006;
+    const z = Math.sqrt(x*x + y*y) - 0.00002 * Math.sin(y * Math.PI * 3000/180);
+    const theta = Math.atan2(y, x) - 0.000003 * Math.cos(x * Math.PI * 3000/180);
+    return [z*Math.cos(theta), z*Math.sin(theta)];
+  }
+  // 从分享文本中提取地点名称：优先链接参数，其次【】包裹文本，最后链接前一行短文本
+  function extractShareName(text, paramName){
+    let nm = (paramName || "").trim();
+    if(!nm){
+      const m = text.match(/[【\[]([^【】\[\]]{1,30})[】\]]/);
+      if(m) nm = m[1].trim();
+    }
+    if(!nm){
+      const before = text.split(/https?:\/\//)[0].split(/[\r\n]/).map(s=>s.trim()).filter(Boolean);
+      if(before.length && before[before.length-1].length <= 20) nm = before[before.length-1];
+    }
+    return nm.replace(/[<>&"']/g, "");
+  }
+  // 识别高德/百度分享链接，返回 {name,lat,lon,src} 或 {short,src,name} 或 null
+  function parseMapLink(text){
+    const m = text.match(/https?:\/\/[^\s"'<>】）)]+/);
+    if(!m) return null;
+    let u;
+    try{ u = new URL(m[0]); }catch(e){ return null; }
+    const host = u.hostname;
+    const guessName = extractShareName(text, "");
+    // 短链接：需服务端解析
+    if(host === "surl.amap.com" || host === "j.map.baidu.com" || host === "map.baidu.com" || host === "ditu.baidu.com"){
+      return {short:m[0], src: host.indexOf("amap") >= 0 ? "高德地图" : "百度地图", name:guessName};
+    }
+    // 高德 regeo 落地页（uri.amap.com/短链 跳转后的地址，坐标 GCJ-02）
+    if(host === "ditu.amap.com"){
+      const lngS = u.searchParams.get("lng"), latS = u.searchParams.get("lat");
+      if(lngS && latS){
+        const lon = Number(lngS), lat = Number(latS);
+        if(isFinite(lon) && isFinite(lat)){
+          const wgs = gcj2wgs(lon, lat);
+          return {name:extractShareName(text, u.searchParams.get("name")) || "高德分享地点",
+                  lat:wgs[1], lon:wgs[0], src:"高德地图"};
+        }
+      }
+      return {short:m[0], src:"高德地图", name:guessName};
+    }
+    // 高德 App 短链落地页（m.amap.com/callAPP，参数双重编码，内嵌 p=ID,lat,lon,name 或 q=lat,lon,name）
+    if(host === "m.amap.com"){
+      let dec = m[0];
+      try{ dec = decodeURIComponent(decodeURIComponent(dec)); }catch(e){}
+      let mm = dec.match(/[?&]p=[A-Za-z0-9]+,(\d{1,3}\.\d+),(\d{1,3}\.\d+),([^,&]+)/);
+      if(!mm) mm = dec.match(/[?&]q=(\d{1,3}\.\d+),(\d{1,3}\.\d+),([^,&]+)/);
+      if(mm){
+        const lat = Number(mm[1]), lon = Number(mm[2]);
+        if(isFinite(lon) && isFinite(lat) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180){
+          const wgs = gcj2wgs(lon, lat);
+          return {name:extractShareName(text, mm[3]) || guessName || "高德分享地点",
+                  lat:wgs[1], lon:wgs[0], src:"高德地图"};
+        }
+      }
+      return {short:m[0], src:"高德地图", name:guessName};
+    }
+    // 高德长链接：uri.amap.com/marker?position=lon,lat&name=xx&coordinate=gaode|wgs84
+    if(host === "uri.amap.com"){
+      const pos = u.searchParams.get("position");
+      if(!pos) return {short:m[0], src:"高德地图", name:guessName};
+      const [lon, lat] = pos.split(",").map(Number);
+      if(!isFinite(lon) || !isFinite(lat)) return null;
+      const wgs = u.searchParams.get("coordinate") === "wgs84" ? [lon, lat] : gcj2wgs(lon, lat);
+      return {name:extractShareName(text, u.searchParams.get("name")) || "高德分享地点",
+              lat:wgs[1], lon:wgs[0], src:"高德地图"};
+    }
+    // 百度长链接：api.map.baidu.com/marker?location=lat,lon&title=xx&coord_type=bd09ll|gcj02|wgs84
+    if(host === "api.map.baidu.com"){
+      const loc = u.searchParams.get("location");
+      if(!loc) return {short:m[0], src:"百度地图", name:guessName};
+      const [lat, lon] = loc.split(",").map(Number);
+      if(!isFinite(lon) || !isFinite(lat)) return null;
+      const ct = u.searchParams.get("coord_type") || "bd09ll";
+      let wgs;
+      if(ct === "wgs84") wgs = [lon, lat];
+      else if(ct === "gcj02") wgs = gcj2wgs(lon, lat);
+      else { const g = bd2gcj(lon, lat); wgs = gcj2wgs(g[0], g[1]); }
+      return {name:extractShareName(text, u.searchParams.get("title")) || "百度分享地点",
+              lat:wgs[1], lon:wgs[0], src:"百度地图"};
+    }
+    return null;
+  }
+  async function importFlow(hit){
+    if(hit.short){
+      // 短链接：走服务端解析（自动更新版支持；静态版给出引导）
+      sResults.innerHTML = `<div class="sr-empty">正在解析${hit.src}短链接…</div>`;
+      try{
+        const ctl = new AbortController();
+        const t = setTimeout(()=>ctl.abort(), 12000);
+        const r = await fetch("/resolve?url=" + encodeURIComponent(hit.short), {signal:ctl.signal})
+          .then(x=>{ if(!x.ok) throw new Error("bad"); return x.json(); });
+        clearTimeout(t);
+        const p2 = parseMapLink(r.finalUrl || "");
+        if(!p2 || p2.lat == null) throw new Error("bad");
+        // 名称优先用解析后的，其次用分享文本里提取的
+        const nm = /分享地点$/.test(p2.name) && hit.name ? hit.name : p2.name;
+        sResults.style.display = "none";
+        addCustomSpot({name:nm, latitude:p2.lat, longitude:p2.lon, admin1:hit.src + "分享", country:""});
+      }catch(e){
+        sResults.innerHTML = `<div class="sr-empty">短链接需要先展开：把它复制到浏览器地址栏打开，等页面跳转后，再复制地址栏里的长链接粘贴到这里</div>`;
+      }
+      return;
+    }
+    sResults.style.display = "none";
+    addCustomSpot({name:hit.name, latitude:hit.lat, longitude:hit.lon, admin1:hit.src + "分享", country:""});
+  }
+
   /* ---------- 自定义地点：地理搜索 → 实时抓天气 → 添加 ---------- */
   async function fetchSpotWeather(lat, lon){
+    const PLV = "cloud_cover_1000hPa,cloud_cover_950hPa,cloud_cover_900hPa,cloud_cover_850hPa,cloud_cover_800hPa,cloud_cover_750hPa,cloud_cover_700hPa,cloud_cover_650hPa,cloud_cover_600hPa,cloud_cover_550hPa,cloud_cover_500hPa,cloud_cover_450hPa,cloud_cover_400hPa,cloud_cover_350hPa,cloud_cover_300hPa,cloud_cover_250hPa,cloud_cover_200hPa,cloud_cover_150hPa,cloud_cover_100hPa,geopotential_height_1000hPa,geopotential_height_950hPa,geopotential_height_900hPa,geopotential_height_850hPa,geopotential_height_800hPa,geopotential_height_750hPa,geopotential_height_700hPa,geopotential_height_650hPa,geopotential_height_600hPa,geopotential_height_550hPa,geopotential_height_500hPa,geopotential_height_450hPa,geopotential_height_400hPa,geopotential_height_350hPa,geopotential_height_300hPa,geopotential_height_250hPa,geopotential_height_200hPa,geopotential_height_150hPa,geopotential_height_100hPa";
     const url = "https://api.open-meteo.com/v1/forecast?latitude=" + lat + "&longitude=" + lon +
-      "&daily=cloud_cover_mean&hourly=cloud_cover,weather_code,precipitation&timezone=Asia%2FShanghai" +
+      "&daily=cloud_cover_mean,temperature_2m_max,temperature_2m_min&hourly=cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high,temperature_2m,weather_code,precipitation," + PLV + "&timezone=Asia%2FShanghai" +
       "&start_date=" + DATA.dates[0] + "&end_date=" + DATA.dates[DATA.dates.length-1];
     const r = await fetch(url).then(x=>x.json());
+    const dm = arr => {
+      const out = [];
+      for(let d = 0; d*24 < arr.length; d++){
+        const s = arr.slice(d*24, d*24+24).filter(v=>v != null);
+        out.push(s.length ? Math.round(s.reduce((a,b)=>a+b,0)/s.length) : null);
+      }
+      return out;
+    };
+    // 云顶高度：逐气压层云量 ≥20% 的最高层位势高度（m）
+    const LEVELS = [1000,950,900,850,800,750,700,650,600,550,500,450,400,350,300,250,200,150,100];
+    const N = r.hourly.time.length;
+    const ctop = new Array(N).fill(0);
+    for(let t = 0; t < N; t++){
+      for(let i = LEVELS.length - 1; i >= 0; i--){
+        const p = LEVELS[i];
+        const cc = r.hourly["cloud_cover_" + p + "hPa"][t];
+        if(cc != null && cc >= 20){ ctop[t] = Math.round(r.hourly["geopotential_height_" + p + "hPa"][t]); break; }
+      }
+    }
     return {
       daily: r.daily.cloud_cover_mean.map(v=>Math.round(v)),
+      tmn: r.daily.temperature_2m_min.map(v=>Math.round(v*10)/10),
+      tmx: r.daily.temperature_2m_max.map(v=>Math.round(v*10)/10),
       hourly: r.hourly.cloud_cover,
+      hh: r.hourly.cloud_cover_high,
+      hm: r.hourly.cloud_cover_mid,
+      hl: r.hourly.cloud_cover_low,
+      ht: r.hourly.temperature_2m.map(v=>Math.round(v*10)/10),
+      ct: ctop,
       wcode: r.hourly.weather_code,
-      precip: r.hourly.precipitation.map(v=>Math.round(v*100)/100)
+      precip: r.hourly.precipitation.map(v=>Math.round(v*100)/100),
+      dl: dm(r.hourly.cloud_cover_low),
+      dm: dm(r.hourly.cloud_cover_mid),
+      dh: dm(r.hourly.cloud_cover_high)
     };
   }
-  const badSources = new Set();   // 本次会话中失败过的地理数据源，之后直接跳过
+  const sleepMs = ms => new Promise(r=>setTimeout(r, ms));
   /* Photon 结果类型分级：景区/公园/地貌/城镇村在前，建筑类噪声靠后 */
   function tierOf(p){
     const k = p.osm_key || "", v = p.osm_value || "";
@@ -666,6 +1675,10 @@ function init(){
     const tokens = q.trim().split(/\s+/).filter(Boolean);
     const nameKw = tokens[0];
     const regionKw = tokens.length > 1 ? tokens[tokens.length-1] : "";
+    // 剥离「景区/公园」等后缀（容错匹配：双桥沟景区 → 双桥沟）
+    const SUFFIX = /(国家级|国家)?(风景名胜区|风景区|景区|名胜区|旅游区|度假区|森林公园|地质公园|湿地公园|自然保护区|公园|保护区)$/;
+    const stripSfx = s=>{ let p; do{ p = s; s = s.replace(SUFFIX, "").trim(); }while(p !== s); return s; };
+    const bare = stripSfx(nameKw);
     const eqFull = encodeURIComponent(q);
     const eqName = encodeURIComponent(nameKw);
     const clean = nm=>{
@@ -694,8 +1707,12 @@ function init(){
         sResults.innerHTML = `<div class="sr-empty">未找到“${q}”，换个名称试试，或用左上角「＋ 地图选点」直接在地图上添加</div>`;
         return;
       }
-      // 地区词匹配的排最前，其次按类型降噪排序；最多显示 20 条（下拉框可滚动）
+      // 排序：名称精确匹配最前 → 名称包含查询词 → 地区词匹配 → 类型降噪；最多显示 20 条
+      const matchLv = x => (x.name === q || x.name === nameKw) ? 0
+        : (bare && (x.name.includes(bare) || bare.includes(x.name))) ? 1 : 2;
       const ranked = [...list].sort((a,b)=>{
+        const ea = matchLv(a), eb = matchLv(b);
+        if(ea !== eb) return ea - eb;
         if(regionKw){
           const am = (a.admin1 || "").includes(regionKw) ? 0 : 1;
           const bm = (b.admin1 || "").includes(regionKw) ? 0 : 1;
@@ -720,36 +1737,50 @@ function init(){
       const t = setTimeout(()=>ctl.abort(), ms);
       return fetch(url, {signal:ctl.signal}).finally(()=>clearTimeout(t));
     };
+    // 两个源的解析器（主查询与兜底变体共用）
+    const eatPhoton = d => (d.features || [])
+      .filter(f=>["highway","railway","aeroway"].indexOf((f.properties||{}).osm_key||"") < 0)
+      .forEach(f=>{
+        const p = f.properties || {};
+        const region = [clean(p.state), clean(p.county || p.city || p.district)].filter(Boolean).join(" · ");
+        push(p.name, f.geometry.coordinates[1], f.geometry.coordinates[0], region, tierOf(p));
+      });
+    const eatNominatim = d => (d || []).forEach(x=>{
+      const parts = (x.display_name || "").split(",");
+      const tier = (x.type === "peak" || x.type === "attraction" || x.type === "volcano") ? 0 : 1;
+      push(parts[0], x.lat, x.lon, parts.slice(1, 3).map(s=>s.trim()).filter(Boolean).join(" · "), tier);
+    });
     const jobs = [];
     // 源1：Photon（OSM 数据，景区/镇县覆盖好，原生支持「地名+地区」组合查询）
-    if(!badSources.has("photon")){
-      pending++;
-      jobs.push(timedFetch("https://photon.komoot.io/api?q=" + eqFull + "&limit=15&bbox=73,17.5,135,53.7", 8000)
-        .then(r=>r.json())
-        .then(d=>{
-          (d.features || [])
-            .filter(f=>["highway","railway","aeroway"].indexOf((f.properties||{}).osm_key||"") < 0)
-            .forEach(f=>{
-              const p = f.properties || {};
-              const region = [clean(p.state), clean(p.county || p.city || p.district)].filter(Boolean).join(" · ");
-              push(p.name, f.geometry.coordinates[1], f.geometry.coordinates[0], region, tierOf(p));
-            });
-        })
-        .catch(()=>{ badSources.add("photon"); })
-        .then(()=>{ settled++; render(); }));
-    }
+    // 失败只重试、不再整场拉黑（避免一次超时导致整场搜索只剩 GeoNames 可用）
+    pending++;
+    jobs.push((async ()=>{
+      for(let a=0; a<2; a++){
+        try{
+          const d = await timedFetch("https://photon.komoot.io/api?q=" + eqFull + "&limit=15&bbox=73,17.5,135,53.7&lang=default", 12000).then(r=>r.json());
+          eatPhoton(d);
+          break;
+        }catch(e){ await sleepMs(700); }
+      }
+      settled++; render();
+    })());
     // 源2：GeoNames（乡镇/居民点，经 Open-Meteo；不支持组合查询，只发名称词）
-    if(!badSources.has("geonames")){
-      pending++;
-      jobs.push(timedFetch("https://geocoding-api.open-meteo.com/v1/search?name=" + eqName + "&count=10&language=zh&format=json", 8000)
-        .then(r=>r.json())
-        .then(res=>{
-          (res.results || []).forEach(g=>
-            push(g.name, g.latitude, g.longitude, [g.admin1, g.country].filter(Boolean).join(" · "), 1));
-        })
-        .catch(()=>{ badSources.add("geonames"); })
-        .then(()=>{ settled++; render(); }));
-    }
+    pending++;
+    jobs.push(timedFetch("https://geocoding-api.open-meteo.com/v1/search?name=" + eqName + "&count=10&language=zh&format=json", 12000)
+      .then(r=>r.json())
+      .then(res=>{
+        (res.results || []).forEach(g=>
+          push(g.name, g.latitude, g.longitude, [g.admin1, g.country].filter(Boolean).join(" · "), 1));
+      })
+      .catch(()=>{})
+      .then(()=>{ settled++; render(); }));
+    // 源3：Nominatim（同为 OSM 数据但独立服务，Photon 故障/限流时兜底）
+    pending++;
+    jobs.push(timedFetch("https://nominatim.openstreetmap.org/search?q=" + eqFull + "&format=json&limit=15&countrycodes=cn&accept-language=zh", 12000)
+      .then(r=>r.json())
+      .then(eatNominatim)
+      .catch(()=>{})
+      .then(()=>{ settled++; render(); }));
     if(!pending){
       sResults.innerHTML = `<div class="sr-empty">地理搜索服务暂不可用，请用左上角「＋ 地图选点」添加</div>`;
       sResults.style.display = "block";
@@ -757,6 +1788,24 @@ function init(){
     }
     render();   // 立即显示“正在搜索”，之后各源随到随显
     await Promise.allSettled(jobs);
+    // 兜底：仍无结果时换查询词并行重试（容错匹配：剥离「景区/公园」等后缀、追加「景区」、仅名称词、仅地区词）
+    if(!list.length){
+      const qvs = new Set();
+      if(bare && bare !== nameKw) qvs.add(bare);
+      if(!q.endsWith("景区")) qvs.add(q + "景区");
+      if(nameKw !== q && !qvs.has(nameKw)) qvs.add(nameKw);
+      if(regionKw && !qvs.has(regionKw)) qvs.add(regionKw);
+      const vjobs = [];
+      for(const v of qvs){
+        const ev = encodeURIComponent(v);
+        vjobs.push(timedFetch("https://photon.komoot.io/api?q=" + ev + "&limit=15&bbox=73,17.5,135,53.7&lang=default", 12000)
+          .then(r=>r.json()).then(eatPhoton).catch(()=>{}));
+        vjobs.push(timedFetch("https://nominatim.openstreetmap.org/search?q=" + ev + "&format=json&limit=10&countrycodes=cn&accept-language=zh", 12000)
+          .then(r=>r.json()).then(eatNominatim).catch(()=>{}));
+      }
+      await Promise.allSettled(vjobs);
+      render();
+    }
   }
   async function addCustomSpot(g){
     sResults.innerHTML = `<div class="sr-empty">正在抓取「${g.name}」的天气数据…</div>`;
@@ -774,11 +1823,13 @@ function init(){
     SPOTS.push(s);
     addSpotMarker(s);
     applySpotRadii();
+    updateCountyLabels();
     searchIndex.push({name:s.name, type:"spot", lat:s.lat, lon:s.lon, spot:s, cloud:s.daily});
     saveCustomSpots();
     sInput.value = ""; sResults.style.display = "none"; sInput.blur();
     stopPlay();
-    map.flyTo([s.lat, s.lon], 7, {duration:0.8});
+    // 新增地点后保持当前缩放，仅平滑平移到目标位置
+    map.panTo([s.lat, s.lon], {animate:true, duration:0.8});
     showSpot(s);
   }
   function saveCustomSpots(){
@@ -802,12 +1853,14 @@ function init(){
       }catch(e){}
     }
     applySpotRadii();
+    updateCountyLabels();
   })();
   function gotoSearch(x){
     stopPlay();
-    map.flyTo([x.lat, x.lon], 6.5, {duration:0.8});
+    // 搜索跳转市、县、地点时保持当前缩放，仅平滑平移
+    map.panTo([x.lat, x.lon], {animate:true, duration:0.8});
     if(x.type === "spot") showSpot(x.spot);
-    else showCity(x.name, x.cloud);
+    else showCity(x.name, x.c);
     sInput.value = "";
     sResults.style.display = "none";
     sInput.blur();
@@ -836,16 +1889,9 @@ function init(){
   });
 
   // 滑块刻度 + 标签
-  const labels = document.getElementById("dayLabels");
   const track = document.getElementById("track");
-  DATA.dates.forEach((ds,i)=>{
-    const pct = i/(DATA.dates.length-1)*100;
-    const s = document.createElement("span");
-    s.style.left = pct + "%";
-    s.textContent = (i % 2 === 0 || i === DATA.dates.length-1) ? `${parseInt(ds.slice(5,7))}/${parseInt(ds.slice(8,10))}` : "";
-    s.dataset.i = i;
-    labels.appendChild(s);
-  });
+  setupParticleMode();
+  buildTimeLabels();
 
   bindSlider();
   document.getElementById("playBtn").addEventListener("click", togglePlay);
@@ -855,12 +1901,14 @@ function init(){
     const s = selectedSpot;
     if(!s || !s.custom) return;
     const rec = spotMarkers.find(x=>x.s === s);
-    if(rec){ spotLayer.removeLayer(rec.m); spotLayer.removeLayer(rec.halo); }
+    if(rec){ spotLayer.removeLayer(rec.m); spotLayer.removeLayer(rec.halo); spotLayer.removeLayer(rec.dot); spotLayer.removeLayer(rec.particleDot); }
     spotMarkers = spotMarkers.filter(x=>x.s !== s);
     SPOTS = SPOTS.filter(x=>x !== s);
     for(let i = searchIndex.length-1; i >= 0; i--) if(searchIndex[i].spot === s) searchIndex.splice(i,1);
-    if(rec && selectedSpotMarker === rec.m) selectedSpotMarker = null;
+    if(rec && (selectedSpotMarker === rec.m || selectedSpotMarker === rec.particleDot)) selectedSpotMarker = null;
+    if(rec && selectedSpotDot === rec.dot) selectedSpotDot = null;
     saveCustomSpots();
+    updateCountyLabels();
     closeSpot();
   });
   document.getElementById("ovClose").addEventListener("click", ()=>{
@@ -894,14 +1942,16 @@ function setCityHighlight(feature){
   if(hlLayer){ map.removeLayer(hlLayer); hlLayer = null; }
   if(feature) hlLayer = L.geoJSON(feature, {
     pane:"hlPane",
-    style:{ color:"#FF5F1F", weight:2.5, fill:false, fillOpacity:0 },
+    style:{ color:STYLE.highlight.color, weight:STYLE.highlight.weight, fill:false, fillOpacity:0 },
     interactive:false
   }).addTo(map);
 }
 function clearHighlight(){
   if(hlLayer){ map.removeLayer(hlLayer); hlLayer = null; }
+  if(countyGL) countyGL.setSel(-1);
   selectedLayer = null;
   if(selectedSpotMarker){ selectedSpotMarker.setStyle({color:"rgba(0,0,0,0)", weight:0}); selectedSpotMarker = null; }
+  if(selectedSpotDot){ selectedSpotDot.setStyle({fillOpacity:0}); selectedSpotDot = null; }
 }
 
 /* ---------- 悬停联动图例指示标 ---------- */
@@ -910,6 +1960,76 @@ let hoverCloud = null;   // 当前悬停对象的 daily 云量数组（城市或
 function curVal(arr){
   const i0 = Math.floor(dayFloat), i1 = Math.min(i0+1, DATA.dates.length-1), t = dayFloat - i0;
   return arr[i0] + (arr[i1]-arr[i0])*t;
+}
+let spotTimeSyncSeq = 0;
+function syncSpotTimeline(day, hour, redrawHourly = false){
+  const seq = ++spotTimeSyncSeq;
+  const apply = ()=>{
+    if(seq !== spotTimeSyncSeq || mapMode !== "particle" || !particleMeta) return;
+    const ds = DATA.dates[day];
+    const targetMs = Date.parse(`${ds}T${String(hour).padStart(2,"0")}:00:00+08:00`);
+    dayFloat = day;
+    renderParticles((targetMs - Date.parse(particleMeta.startUtc)) / 3600000);
+    if(redrawHourly && selectedSpot) drawHourly(day);
+    markSpotBar(day);
+  };
+  if(particleMeta) apply();
+  else ensureParticleData().then(apply).catch(()=>{});
+}
+function selectTimelineDay(el, day){
+  stopPlay();
+  if(el.id === "spotBars" && mapMode === "particle") syncSpotTimeline(day,0,true);
+  else render(day);
+}
+/* 分层柱状图（城市/地点窗口共用）：行自上而下 = layers 顺序，列 = 日期；底部附日期/天气两行 */
+function buildLayerGrid(el, layers, wcodeFn, readoutEl, infoFn, markFn){
+  el.innerHTML = "";
+  const N = DATA.dates.length;
+  const fillRow = (L)=>{
+    const lab = document.createElement("div");
+    lab.className = "rlab"; lab.textContent = L.lab; el.appendChild(lab);
+    for(let i=0;i<N;i++){
+      const v = L.arr[i] ?? 0;
+      const cell = document.createElement("div");
+      cell.className = "lcell " + L.cls;
+      cell.dataset.day = i;
+      const hMax = L.cls === "tot" ? 32 : 13;
+      cell.innerHTML = (L.cls === "tot" ? `<div class="bv">${v}</div>` : `<div class="lv">${v}</div>`) +
+        `<i style="height:${Math.max(2, Math.round(v/100*hMax))}px;background:${cloudColor(v)}"></i>`;
+      cell.addEventListener("click", ()=>selectTimelineDay(el,i));
+      cell.addEventListener("mouseenter", ()=>{ readoutEl.textContent = infoFn(i); });
+      cell.addEventListener("mouseleave", ()=> markFn(Math.round(dayFloat)));
+      el.appendChild(cell);
+    }
+  };
+  layers.forEach(fillRow);
+  // 日期行 + 天气行
+  [["日", i=>parseInt(DATA.dates[i].slice(8,10)), "bd"], ["天气", wcodeFn, "bw"]].forEach(([rl, fn, cls])=>{
+    const lab = document.createElement("div");
+    lab.className = "rlab"; lab.textContent = rl; el.appendChild(lab);
+    for(let i=0;i<N;i++){
+      const cell = document.createElement("div");
+      cell.className = "lcell";
+      cell.dataset.day = i;
+      cell.innerHTML = `<div class="${cls}">${fn(i)}</div>`;
+      cell.addEventListener("click", ()=>selectTimelineDay(el,i));
+      cell.addEventListener("mouseenter", ()=>{ readoutEl.textContent = infoFn(i); });
+      cell.addEventListener("mouseleave", ()=> markFn(Math.round(dayFloat)));
+      el.appendChild(cell);
+    }
+  });
+}
+/* 温度行：每日「最低～最高」 */
+function renderTstrip(el, tmn, tmx){
+  el.innerHTML = "";
+  const N = DATA.dates.length;
+  for(let i=0;i<N;i++){
+    const cell = document.createElement("div");
+    cell.className = "tcell";
+    const lo = tmn?.[i], hi = tmx?.[i];
+    cell.textContent = (lo == null || hi == null) ? "" : `${Math.round(lo)}~${Math.round(hi)}°`;
+    el.appendChild(cell);
+  }
 }
 function refreshLegendInd(){
   const el = document.getElementById("vInd");
@@ -923,13 +2043,15 @@ function refreshLegendInd(){
 }
 
 /* ---------- 城市详情 ---------- */
-function showCity(name, cloud){
+function showCity(name, c){
   openPanel();
   // 关闭地点视图
   selectedSpot = null;
   if(selectedSpotMarker){ selectedSpotMarker.setStyle({color:"rgba(0,0,0,0)", weight:0}); selectedSpotMarker = null; }
+  if(selectedSpotDot){ selectedSpotDot.setStyle({fillOpacity:0}); selectedSpotDot = null; }
   document.getElementById("spotView").style.display = "none";
-  const c = DATA.cities.find(x=>x.name===name) || {name, cloud};
+  if(!c) c = {name, cloud:[]};
+  const cloud = c.cloud || [];
   selectedCity = c;
   document.getElementById("cityName").textContent = name;
   document.getElementById("cityDateRange").textContent =
@@ -940,28 +2062,17 @@ function showCity(name, cloud){
   const bestDay = cloud.indexOf(minV), worstDay = cloud.indexOf(maxV);
   document.getElementById("cityBest").innerHTML =
     `最晴：<b>${fmtD(bestDay)}</b>（${minV}%）　·　最阴：<b>${fmtD(worstDay)}</b>（${maxV}%）`;
-  const bars = document.getElementById("cityBars");
-  bars.innerHTML = "";
-  cloud.forEach((v,i)=>{
-    const col = document.createElement("div");
-    col.className = "bar-col";
-    col.dataset.i = i;
-    const w = c.wcode ? wtext(c.wcode[i]) : "";
-    const p = c.precip ? c.precip[i] : 0;
-    col.title = `${fmtD(i)} · ${w} · 云量 ${v}% · 降水 ${p}mm`;
-    col.innerHTML =
-      `<div class="bar-v">${v}</div>` +
-      `<div class="bar-b" style="height:${Math.max(2, v*0.52)}px;background:${cloudColor(v)}"></div>` +
-      `<div class="bar-d">${parseInt(DATA.dates[i].slice(8,10))}</div>` +
-      `<div class="bar-w">${w}</div>`;
-    col.addEventListener("click", ()=>{ stopPlay(); render(i); });
-    col.addEventListener("mouseenter", ()=>{
-      document.getElementById("cityReadout").textContent =
-        `${fmtD(i)} · ${w} · 云量 ${v}% · 降水 ${p}mm`;
-    });
-    col.addEventListener("mouseleave", ()=> markBar(Math.round(dayFloat)));
-    bars.appendChild(col);
-  });
+  // 分层云量柱状图：综合 / 高云 / 中云 / 低云 自上而下，同一日期同一列
+  const cityInfo = i =>
+    `${fmtD(i)} · ${c.wcode ? wtext(c.wcode[i]) : "多云"} · 综合 ${c.cloud[i]}%` +
+    ` · 高 ${c.ch?.[i] ?? "–"}% · 中 ${c.cm?.[i] ?? "–"}% · 低 ${c.cl?.[i] ?? "–"}%` +
+    ` · 降水 ${c.precip?.[i] ?? 0}mm · 气温 ${c.tmn?.[i] ?? "–"}~${c.tmx?.[i] ?? "–"}°`;
+  buildLayerGrid(document.getElementById("cityBars"), [
+    {lab:"综合", arr:c.cloud, cls:"tot"},
+    {lab:"高云", arr:c.ch || [], cls:"lay"},
+    {lab:"中云", arr:c.cm || [], cls:"lay"},
+    {lab:"低云", arr:c.cl || [], cls:"lay"},
+  ], i=>c.wcode ? wtext(c.wcode[i]) : "", document.getElementById("cityReadout"), cityInfo, markBar);
   // 逐日降水条（带数值）
   const ps = document.getElementById("cityPstrip");
   ps.innerHTML = "";
@@ -973,18 +2084,22 @@ function showCity(name, cloud){
       (p > 0 ? `<div class="pb" style="height:${Math.min(12, 1+p*2)}px"></div>` : "");
     ps.appendChild(cell);
   });
+  // 温度行（降水条之下，最低～最高）
+  renderTstrip(document.getElementById("cityTstrip"), c.tmn, c.tmx);
   document.getElementById("overviewView").style.display = "none";
   document.getElementById("cityView").style.display = "block";
-  if(selectedLayer) selectedLayer.setStyle({weight:0.6, color:"rgba(255,255,255,.85)"});
+  if(selectedLayer) selectedLayer.setStyle({weight:STYLE.county.weight, color:STYLE.county.stroke});
   const hit = areas.find(a=>a.name === name);
   selectedLayer = hit ? hit.layer : null;
-  setCityHighlight(hit ? hit.feature : null);
+  if(countyGL) countyGL.setSel(hit && hit.ci != null ? hit.ci : -1);
+  // 县区使用县界；直接选中城市时使用该城市的行政边界
+  setCityHighlight(hit ? hit.feature : (cityFeatureByName.get(name) || null));
   justSelected = true; setTimeout(()=>{ justSelected = false; }, 100);
   markBar(Math.round(dayFloat));
 }
 function closeCity(){
   selectedCity = null;
-  if(selectedLayer){ selectedLayer.setStyle({weight:0.6, color:"rgba(255,255,255,.85)"}); selectedLayer = null; }
+  if(selectedLayer){ selectedLayer.setStyle({weight:STYLE.county.weight, color:STYLE.county.stroke}); selectedLayer = null; }
   document.getElementById("cityView").style.display = "none";
   if(document.getElementById("panelToggle").checked){
     document.getElementById("overviewView").style.display = "block";
@@ -993,12 +2108,14 @@ function closeCity(){
   }
 }
 function markBar(day){
-  document.querySelectorAll("#cityBars .bar-col").forEach(c=>{
-    c.classList.toggle("on", +c.dataset.i === day);
+  document.querySelectorAll("#cityBars .lcell").forEach(c=>{
+    c.classList.toggle("on", +c.dataset.day === day);
   });
   const c = selectedCity;
   if(c && c.wcode) document.getElementById("cityReadout").textContent =
-    `${fmtD(day)} · ${wtext(c.wcode[day])} · 云量 ${c.cloud[day]}% · 降水 ${c.precip[day]}mm`;
+    `${fmtD(day)} · ${wtext(c.wcode[day])} · 综合 ${c.cloud[day]}%` +
+    ` · 高 ${c.ch?.[day] ?? "–"}% · 中 ${c.cm?.[day] ?? "–"}% · 低 ${c.cl?.[day] ?? "–"}%` +
+    ` · 降水 ${c.precip[day]}mm · 气温 ${c.tmn?.[day] ?? "–"}~${c.tmx?.[day] ?? "–"}°`;
 }
 
 /* ---------- 地点详情 ---------- */
@@ -1006,13 +2123,20 @@ function showSpot(s){
   openPanel();
   // 关闭城市视图
   selectedCity = null;
-  if(selectedLayer){ selectedLayer.setStyle({weight:0.6, color:"rgba(255,255,255,.85)"}); selectedLayer = null; }
+  if(selectedLayer){ selectedLayer.setStyle({weight:STYLE.county.weight, color:STYLE.county.stroke}); selectedLayer = null; }
   if(hlLayer){ map.removeLayer(hlLayer); hlLayer = null; }
   document.getElementById("cityView").style.display = "none";
-  // 高亮选中地点
+  // 高亮选中地点：橙色描边与中心点同步显示
   if(selectedSpotMarker) selectedSpotMarker.setStyle({color:"rgba(0,0,0,0)", weight:0});
-  selectedSpotMarker = (spotMarkers.find(x=>x.s === s)||{}).m || null;
-  if(selectedSpotMarker){ selectedSpotMarker.setStyle({color:"#FF5F1F", weight:2.5}); selectedSpotMarker.bringToFront(); }
+  if(selectedSpotDot) selectedSpotDot.setStyle({fillOpacity:0});
+  const selectedRec = spotMarkers.find(x=>x.s === s) || {};
+  selectedSpotMarker = (mapMode === "particle" ? selectedRec.particleDot : selectedRec.m) || null;
+  selectedSpotDot = selectedRec.dot || null;
+  if(selectedSpotMarker){
+    selectedSpotMarker.setStyle({color:STYLE.highlight.color, weight:STYLE.highlight.weight});
+    selectedSpotMarker.bringToFront();
+  }
+  if(selectedSpotDot){ selectedSpotDot.setStyle({fillOpacity:1}); selectedSpotDot.bringToFront(); }
   selectedSpot = s;
   document.getElementById("spotName").textContent = s.name;
   document.getElementById("spotDel").style.display = s.custom ? "" : "none";
@@ -1026,27 +2150,17 @@ function showSpot(s){
       const pTxt = x.p >= 0.5 ? ` · 雨${x.p.toFixed(1)}mm` : "";
       return `<b>${fmtD(x.i)}</b>（${w} ${x.v}%${pTxt}）`;
     }).join("　");
-  // 11天柱状图
-  const bars = document.getElementById("spotBars");
-  bars.innerHTML = "";
-  s.daily.forEach((v,i)=>{
-    const col = document.createElement("div");
-    col.className = "bar-col";
-    col.dataset.i = i;
-    const w = wtext(dayWeatherSpot(s, i));
-    const p = dayPrecipSpot(s, i);
-    const info = `${fmtD(i)} · ${w} · 云量 ${v}% · 降水 ${p.toFixed(1)}mm`;
-    col.title = info;
-    col.innerHTML =
-      `<div class="bar-v">${v}</div>` +
-      `<div class="bar-b" style="height:${Math.max(2, v*0.40)}px;background:${cloudColor(v)}"></div>` +
-      `<div class="bar-d">${parseInt(DATA.dates[i].slice(8,10))}</div>` +
-      `<div class="bar-w">${w}</div>`;
-    col.addEventListener("click", ()=>{ stopPlay(); render(i); });
-    col.addEventListener("mouseenter", ()=>{ document.getElementById("spotReadout").textContent = info; });
-    col.addEventListener("mouseleave", ()=> markSpotBar(Math.round(dayFloat)));
-    bars.appendChild(col);
-  });
+  // 分层云量柱状图：综合 / 高云 / 中云 / 低云 自上而下，同一日期同一列
+  const spotInfo = i =>
+    `${fmtD(i)} · ${wtext(dayWeatherSpot(s, i))} · 综合 ${s.daily[i]}%` +
+    ` · 高 ${s.dh?.[i] ?? "–"}% · 中 ${s.dm?.[i] ?? "–"}% · 低 ${s.dl?.[i] ?? "–"}%` +
+    ` · 降水 ${dayPrecipSpot(s, i).toFixed(1)}mm · 气温 ${s.tmn?.[i] ?? "–"}~${s.tmx?.[i] ?? "–"}°`;
+  buildLayerGrid(document.getElementById("spotBars"), [
+    {lab:"综合", arr:s.daily, cls:"tot"},
+    {lab:"高云", arr:s.dh || [], cls:"lay"},
+    {lab:"中云", arr:s.dm || [], cls:"lay"},
+    {lab:"低云", arr:s.dl || [], cls:"lay"},
+  ], i=>wtext(dayWeatherSpot(s, i)), document.getElementById("spotReadout"), spotInfo, markSpotBar);
   // 逐日降水条（带数值，同城市样式）
   const sps = document.getElementById("spotPstrip");
   sps.innerHTML = "";
@@ -1059,6 +2173,8 @@ function showSpot(s){
       (p > 0 ? `<div class="pb" style="height:${Math.min(12, 1+p*2)}px"></div>` : "");
     sps.appendChild(cell);
   });
+  // 温度行（降水条之下，最低～最高）
+  renderTstrip(document.getElementById("spotTstrip"), s.tmn, s.tmx);
   document.getElementById("overviewView").style.display = "none";
   document.getElementById("spotView").style.display = "block";
   const day = Math.round(dayFloat);
@@ -1076,23 +2192,29 @@ function closeSpot(){
   }
 }
 function markSpotBar(day){
-  document.querySelectorAll("#spotBars .bar-col").forEach(c=>{
-    c.classList.toggle("on", +c.dataset.i === day);
+  document.querySelectorAll("#spotBars .lcell").forEach(c=>{
+    c.classList.toggle("on", +c.dataset.day === day);
   });
   const s = selectedSpot;
   if(s) document.getElementById("spotReadout").textContent =
-    `${fmtD(day)} · ${wtext(dayWeatherSpot(s, day))} · 云量 ${s.daily[day]}% · 降水 ${dayPrecipSpot(s, day).toFixed(1)}mm`;
+    `${fmtD(day)} · ${wtext(dayWeatherSpot(s, day))} · 综合 ${s.daily[day]}%` +
+    ` · 高 ${s.dh?.[day] ?? "–"}% · 中 ${s.dm?.[day] ?? "–"}% · 低 ${s.dl?.[day] ?? "–"}%` +
+    ` · 降水 ${dayPrecipSpot(s, day).toFixed(1)}mm · 气温 ${s.tmn?.[day] ?? "–"}~${s.tmx?.[day] ?? "–"}°`;
 }
 function drawHourly(day){
   const s = selectedSpot;
-  const hs = s.hourly.slice(day*24, day*24+24);
+  const cut = arr => arr ? arr.slice(day*24, day*24+24) : new Array(24).fill(null);
+  const hs = cut(s.hourly).map(v=>v ?? 0);
+  const hhA = cut(s.hh), hmA = cut(s.hm), hlA = cut(s.hl);   // 逐时 高/中/低云
+  const tp = cut(s.ht);                                      // 逐时气温
+  const ct = cut(s.ct);                                      // 逐时云顶高度（m）
   const ws = s.wcode ? s.wcode.slice(day*24, day*24+24) : new Array(24).fill(2);
   const pr = s.precip ? s.precip.slice(day*24, day*24+24) : new Array(24).fill(0);
   const ds = DATA.dates[day];
   const md = `${parseInt(ds.slice(5,7))}月${parseInt(ds.slice(8,10))}日`;
   const dd = new Date(+ds.slice(0,4), +ds.slice(5,7)-1, +ds.slice(8,10));
-  document.getElementById("spotDayLabel").textContent = `${md} ${WEEKDAYS[dd.getDay()]} · 逐小时云量与降水`;
-  // 24小时柱状图，颜色与云量配色同步；时刻标签独立一行，不挤压柱高
+  document.getElementById("spotDayLabel").textContent = `${md} ${WEEKDAYS[dd.getDay()]} · 逐小时云量 / 降水 / 气温`;
+  // 逐小时四层云量柱状图（综合/高/中/低 × 24列），颜色与云量配色同步
   const chart = document.getElementById("hourlyChart");
   chart.innerHTML = "";
   // 悬浮信息窗：悬停跟随，点击钉住（悬停与点击为同一窗口）
@@ -1101,35 +2223,72 @@ function drawHourly(day){
   tip.className = "htip";
   tip.style.display = "none";
   const showTip = h => {
-    const barH = Math.max(2, hs[h]*0.54);
-    tip.textContent = `${h}时 · ${wtext(ws[h])} · 云量 ${hs[h]}% · 降水 ${pr[h]}mm`;
+    tip.textContent = `${h}时 · ${wtext(ws[h])} · 综合 ${hs[h]}%` +
+      (hhA[h] != null ? ` · 高 ${hhA[h]}% · 中 ${hmA[h]}% · 低 ${hlA[h]}%` : "") +
+      (ct[h] != null && ct[h] > 0 ? ` · 云顶 ${(ct[h]/1000).toFixed(1)}km` : "") +
+      ` · 降水 ${pr[h]}mm` + (tp[h] != null ? ` · 气温 ${tp[h]}°` : "");
     tip.style.left = Math.max(12, Math.min(88, (h+0.5)/24*100)) + "%";
-    tip.style.top = (62 - barH - 6) + "px";
+    tip.style.top = "-4px";
     tip.style.display = "block";
   };
   const hideTip = ()=>{ if(pinnedH < 0) tip.style.display = "none"; };
-  const wrap = document.createElement("div");
-  wrap.className = "bars hbars";
-  hs.forEach((v,h)=>{
-    const col = document.createElement("div");
-    col.className = "bar-col";
-    col.innerHTML = `<div class="bar-b" style="height:${Math.max(2, v*0.54)}px;background:${cloudColor(v)}"></div>`;
-    col.addEventListener("mouseenter", ()=> showTip(h));
-    col.addEventListener("mouseleave", hideTip);
-    col.addEventListener("click", ()=>{
+  const grid = document.createElement("div");
+  grid.className = "hgrid";
+  const bindCell = (cell, h)=>{
+    cell.addEventListener("mouseenter", ()=> showTip(h));
+    cell.addEventListener("mouseleave", hideTip);
+    cell.addEventListener("click", ()=>{
       pinnedH = (pinnedH === h) ? -1 : h;
       if(pinnedH >= 0) showTip(h); else tip.style.display = "none";
+      if(mapMode === "particle"){
+        stopPlay();
+        syncSpotTimeline(day,h);
+      }
     });
-    wrap.appendChild(col);
+  };
+  // 四层：综合 / 高云 / 中云 / 低云，自上而下；其后加云顶高度行（仅数值，无柱）
+  [
+    {lab:"综合", arr:hs, cls:"tot", hMax:30},
+    {lab:"高云", arr:hhA, cls:"lay", hMax:11},
+    {lab:"中云", arr:hmA, cls:"lay", hMax:11},
+    {lab:"低云", arr:hlA, cls:"lay", hMax:11},
+  ].forEach(L=>{
+    const lab = document.createElement("div");
+    lab.className = "rlab"; lab.textContent = L.lab; grid.appendChild(lab);
+    for(let h=0; h<24; h++){
+      const v = L.arr[h];
+      const cell = document.createElement("div");
+      cell.className = "hcell " + L.cls;
+      const vv = v == null ? 0 : v;
+      cell.innerHTML = `<div class="hv">${v == null ? "–" : vv}</div>` +
+        `<i style="height:${Math.max(2, Math.round(vv/100*L.hMax))}px;background:${cloudColor(vv)}"></i>`;
+      bindCell(cell, h);
+      grid.appendChild(cell);
+    }
   });
-  const labels = document.createElement("div");
-  labels.className = "hlabels";
-  [0,6,12,18,23].forEach(h=>{
-    const sp = document.createElement("span");
-    sp.style.left = ((h+0.5)/24*100) + "%";
-    sp.textContent = (h===23 ? 24 : h) + "时";
-    labels.appendChild(sp);
-  });
+  // 云顶高度行（单位 km，0 显示「无」）
+  {
+    const lab = document.createElement("div");
+    lab.className = "rlab"; lab.textContent = "云顶"; grid.appendChild(lab);
+    for(let h=0; h<24; h++){
+      const v = ct[h];
+      const cell = document.createElement("div");
+      cell.className = "hcell lay";
+      cell.innerHTML = `<div class="hv">${v == null ? "–" : v > 0 ? (v/1000).toFixed(1) + "k" : "无"}</div>`;
+      bindCell(cell, h);
+      grid.appendChild(cell);
+    }
+  }
+  // 时刻标签行（与柱同列）
+  const labT = document.createElement("div");
+  labT.className = "rlab"; labT.textContent = "时"; grid.appendChild(labT);
+  for(let h=0; h<24; h++){
+    const cell = document.createElement("div");
+    cell.className = "hcell";
+    cell.innerHTML = `<div class="hl">${(h===23 ? 24 : h) % 6 === 0 || h===23 ? (h===23 ? 24 : h) : ""}</div>`;
+    bindCell(cell, h);
+    grid.appendChild(cell);
+  }
   // 逐时降水条（蓝色，与柱对齐，带数值）
   const ps = document.createElement("div");
   ps.className = "pstrip";
@@ -1140,6 +2299,15 @@ function drawHourly(day){
     cell.innerHTML = (p > 0 ? `<div class="pv">${p >= 10 ? Math.round(p) : p}</div>` : `<div class="pv"></div>`) +
       (p > 0 ? `<div class="pb" style="height:${Math.min(10, 1+p*2.5)}px"></div>` : "");
     ps.appendChild(cell);
+  });
+  // 逐时气温行（与柱同列）
+  const ts = document.createElement("div");
+  ts.className = "tstrip";
+  tp.forEach(t=>{
+    const cell = document.createElement("div");
+    cell.className = "tcell";
+    cell.textContent = t == null ? "" : Math.round(t) + "°";
+    ts.appendChild(cell);
   });
   // 天气按相同时段合并（供标注带与统计行共用）
   const segs = [];
@@ -1173,11 +2341,11 @@ function drawHourly(day){
     band.appendChild(seg);
   });
   chart.appendChild(tip);
-  chart.appendChild(wrap);
-  chart.appendChild(labels);
+  chart.appendChild(grid);
   chart.appendChild(band);
   chart.appendChild(ps);
-  // 统计：云量 + 天气分段 + 降水
+  chart.appendChild(ts);
+  // 统计：云量 + 天气分段 + 降水 + 气温
   const minV = Math.min(...hs), maxV = Math.max(...hs);
   const mean = hs.reduce((a,b)=>a+b,0)/hs.length;
   const minH = hs.indexOf(minV);
@@ -1189,28 +2357,486 @@ function drawHourly(day){
   const rainH = pr.map((p,h)=>p>=0.2?h:-1).filter(h=>h>=0);
   const pTxt = pTotal < 0.2 ? "全天无降水"
     : `降水共 ${pTotal.toFixed(1)}mm，主要在 ${rainH[0]}—${rainH[rainH.length-1]+1}时`;
+  const tVals = tp.filter(t=>t != null);
+  const tTxt = tVals.length ? `气温 ${Math.round(Math.min(...tVals))}~${Math.round(Math.max(...tVals))}°` : "";
   let stat = `当日均值 ${mean.toFixed(0)}% · 最低 ${minV}%（${minH}时）· 最高 ${maxV}%`;
-  stat += `<br>天气：${wxTxt}　·　${pTxt}`;
+  stat += `<br>天气：${wxTxt}　·　${pTxt}${tTxt ? "　·　" + tTxt : ""}`;
   stat += clear.length ? `<br>云量≤20% 的通透时段：${clear[0]}—${clear[clear.length-1]+1}时（共${clear.length}小时）。` : `<br>全天云量较高。`;
   document.getElementById("spotHourStat").innerHTML = stat;
+}
+
+/* ---------- 云场模式：ECMWF IFS 0.25° + 85 个原始时次 + GPU 连续云场 ---------- */
+function particleDate(hour = hourFloat){
+  const d = new Date(Date.parse(particleMeta.startUtc) + (hour + 8) * 3600000);
+  return {y:d.getUTCFullYear(), m:d.getUTCMonth()+1, d:d.getUTCDate(), h:d.getUTCHours(), weekday:WEEKDAYS[d.getUTCDay()]};
+}
+function timeMax(){ return mapMode === "particle" ? (particleMeta ? particleMeta.hours[particleMeta.hours.length-1] : 0) : DATA.dates.length - 1; }
+function nearestParticleFrame(hour = hourFloat){
+  if(!particleMeta) return 0;
+  const a = particleMeta.hours;
+  let lo = 0, hi = a.length-1;
+  while(lo < hi){
+    const mid = (lo+hi)>>1;
+    if(a[mid] < hour) lo = mid+1; else hi = mid;
+  }
+  if(lo > 0 && Math.abs(a[lo-1]-hour) <= Math.abs(a[lo]-hour)) return lo-1;
+  return lo;
+}
+function buildTimeLabels(){
+  const labels = document.getElementById("dayLabels");
+  labels.innerHTML = "";
+  if(mapMode === "particle"){
+    if(!particleMeta) return;
+    const max = particleMeta.hours[particleMeta.hours.length-1], step = window.innerWidth <= 700 ? 72 : 48;
+    const skipPenultimate = max % step > 0 && max % step < step * .65;
+    for(let i=0; i<=max; i+=step){
+      if(skipPenultimate && i + step > max) continue;
+      const d = particleDate(i), pct = i/max*100;
+      const s = document.createElement("span");
+      s.style.left = pct + "%"; s.textContent = `${d.m}/${d.d}`; s.dataset.i = i;
+      labels.appendChild(s);
+    }
+    if(max % step > 0){
+      const d = particleDate(max), s = document.createElement("span");
+      s.style.left = "100%"; s.textContent = `${d.m}/${d.d}`; s.dataset.i = max;
+      labels.appendChild(s);
+    }
+  } else {
+    DATA.dates.forEach((ds,i)=>{
+      const pct = i/(DATA.dates.length-1)*100;
+      const s = document.createElement("span");
+      s.style.left = pct + "%";
+      s.textContent = (i % 2 === 0 || i === DATA.dates.length-1) ? `${parseInt(ds.slice(5,7))}/${parseInt(ds.slice(8,10))}` : "";
+      s.dataset.i = i; labels.appendChild(s);
+    });
+  }
+}
+async function ensureParticleData(){
+  if(particleData) return;
+  if(particleLoading) return particleLoading;
+  particleLoading = (async()=>{
+    const metaRes = await fetch("cloud-grid.json?v=20261228-1720",{cache:"no-cache"});
+    if(!metaRes.ok) throw new Error("云量索引加载失败");
+    particleMeta = await metaRes.json();
+    if(mapMode === "particle" && setMapMode._started == null){
+      syncHourFromDay();
+      setMapMode._started = true;
+    }
+    let buf;
+    if("DecompressionStream" in window){
+      const res = await fetch("cloud-grid.b64", {cache:"no-cache"});
+      if(!res.ok) throw new Error("云量数据加载失败");
+      const encoded = (await res.text()).trim();
+      const binary = atob(encoded), bytes = new Uint8Array(binary.length);
+      for(let i=0;i<binary.length;i++) bytes[i] = binary.charCodeAt(i);
+      const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
+      buf = await new Response(stream).arrayBuffer();
+    } else {
+      const res = await fetch("https://tang-windy.ok.kimi.link/cloud-grid.bin", {cache:"no-cache"});
+      if(!res.ok) throw new Error("云量数据加载失败");
+      buf = await res.arrayBuffer();
+    }
+    particleData = new Uint8Array(buf);
+    const expected = particleMeta.frames * particleMeta.width * particleMeta.height;
+    if(particleData.length !== expected) throw new Error("云量数据长度异常");
+    particleMeans = new Float32Array(particleMeta.frames);
+    const frameSize = particleMeta.width * particleMeta.height;
+    for(let f=0; f<particleMeta.frames; f++){
+      let sum = 0;
+      const off = f * frameSize;
+      for(let i=0; i<frameSize; i++) sum += particleData[off+i];
+      particleMeans[f] = sum / frameSize;
+    }
+    if(mapMode === "particle"){
+      buildTimeLabels(); renderParticles(hourFloat); queueParticleDraw();
+    }
+  })().catch(e=>{
+    particleLoading = null;
+    showMsg("云场数据加载失败，请稍后重试");
+    throw e;
+  });
+  return particleLoading;
+}
+const CLOUD_MAX_ALPHA = 0.72;
+function cloudAlpha(cloud){
+  const c = Math.max(0,Math.min(1,cloud));
+  return CLOUD_MAX_ALPHA*Math.pow(c,0.9);
+}
+function createCloudParticleLayer(){
+  const CloudField = L.Layer.extend({
+    onAdd:function(map){
+      this._map = map;
+      const canvas = L.DomUtil.create("canvas","cloud-particle-tile",map.getPane("cloudParticlePane"));
+      canvas.style.position = "absolute";
+      canvas.style.pointerEvents = "none";
+      canvas.style.transition = "opacity .15s ease-out";
+      this._canvas = canvas; this._frame = -1; this._fallbackFrame = -1;
+      this._initRenderer();
+      map.on("move zoomend resize",this._queue,this);
+      map.on("zoomstart",()=>{ canvas.style.opacity = "0"; });
+      map.on("zoomend",()=>{ canvas.style.opacity = "1"; });
+      this._draw();
+    },
+    onRemove:function(map){
+      map.off("move zoomend resize",this._queue,this);
+      if(this._canvas){ this._canvas.remove(); this._canvas = null; }
+      this._map = null;
+    },
+    _initRenderer:function(){
+      const c = this._canvas;
+      // 部分手机 GPU 对非 2 次幂 LUMINANCE 纹理的采样会返回异常值；
+      // 手机统一使用同一套 Canvas 插值，避免采样失败被画成整片 100% 厚云。
+      const mobileRenderer = L.Browser.mobile || window.innerWidth <= 700 ||
+        (window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
+      if(mobileRenderer){
+        this._ctx = c.getContext("2d");
+        this._fallback = document.createElement("canvas");
+        return;
+      }
+      const gl = c.getContext("webgl",{alpha:true,premultipliedAlpha:false,antialias:false,depth:false,stencil:false});
+      if(!gl){ this._ctx = c.getContext("2d"); this._fallback = document.createElement("canvas"); return; }
+      const vertex = `
+        attribute vec2 a_pos;
+        varying vec2 v_uv;
+        void main(){ v_uv=a_pos*.5+.5; gl_Position=vec4(a_pos,0.,1.); }
+      `;
+      const fragment = `
+        precision highp float;
+        varying vec2 v_uv;
+        uniform vec2 u_resolution, u_origin, u_texel;
+        uniform float u_zoom;
+        uniform vec4 u_bounds;
+        uniform sampler2D u_cloud;
+        float cloudAt(vec2 uv){
+          // 源数据为 0—100 的百分数；UNSIGNED_BYTE 纹理采样后需从 /255 转回 0—1。
+          return 2.55*(texture2D(u_cloud,uv).r*.36
+            + texture2D(u_cloud,uv+vec2(u_texel.x,0.)).r*.16
+            + texture2D(u_cloud,uv-vec2(u_texel.x,0.)).r*.16
+            + texture2D(u_cloud,uv+vec2(0.,u_texel.y)).r*.16
+            + texture2D(u_cloud,uv-vec2(0.,u_texel.y)).r*.16);
+        }
+        void main(){
+          vec2 screen = vec2(v_uv.x,1.-v_uv.y)*u_resolution;
+          vec2 world = u_origin+screen;
+          float n = 256.*exp2(u_zoom);
+          float lon = world.x/n*360.-180.;
+          float a = 3.141592653589793*(1.-2.*world.y/n);
+          float lat = 57.29577951308232*atan(.5*(exp(a)-exp(-a)));
+          if(lon<u_bounds.x || lon>u_bounds.z || lat<u_bounds.y || lat>u_bounds.w) discard;
+          vec2 uv = vec2((lon-u_bounds.x)/(u_bounds.z-u_bounds.x),(u_bounds.w-lat)/(u_bounds.w-u_bounds.y));
+          float cloud = clamp(cloudAt(uv),0.,1.);
+          float edge = min(min(lon-u_bounds.x,u_bounds.z-lon),min(lat-u_bounds.y,u_bounds.w-lat));
+          // 0% 全透明，100% 仅覆盖 72% 白色，厚云下仍可辨认卫星影像。
+          float alpha = .72*pow(cloud,.9)*smoothstep(0.,1.,edge);
+          gl_FragColor = vec4(1.,1.,1.,alpha);
+        }
+      `;
+      const compile = (type,source)=>{
+        const shader = gl.createShader(type); gl.shaderSource(shader,source); gl.compileShader(shader);
+        if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(shader));
+        return shader;
+      };
+      const program = gl.createProgram();
+      gl.attachShader(program,compile(gl.VERTEX_SHADER,vertex));
+      gl.attachShader(program,compile(gl.FRAGMENT_SHADER,fragment));
+      gl.linkProgram(program);
+      if(!gl.getProgramParameter(program,gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program));
+      gl.useProgram(program);
+      const buffer = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+      gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,-1,1,1,-1,1,1]),gl.STATIC_DRAW);
+      const pos = gl.getAttribLocation(program,"a_pos"); gl.enableVertexAttribArray(pos);
+      gl.vertexAttribPointer(pos,2,gl.FLOAT,false,0,0);
+      const texture = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D,texture);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+      gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);
+      this._gl = gl; this._program = program; this._texture = texture;
+      this._u = {};
+      ["resolution","origin","texel","zoom","bounds","cloud"].forEach(n=>this._u[n]=gl.getUniformLocation(program,"u_"+n));
+      gl.uniform1i(this._u.cloud,0);
+    },
+    _queue:function(){
+      if(this._queued) return;
+      this._queued = true;
+      requestAnimationFrame(()=>{ this._queued=false; this._draw(); });
+    },
+    _resize:function(){
+      const size = this._map.getSize(), dpr = Math.min(2,window.devicePixelRatio||1), c = this._canvas;
+      const w = Math.round(size.x*dpr), h = Math.round(size.y*dpr);
+      if(c.width!==w || c.height!==h){ c.width=w; c.height=h; c.style.width=size.x+"px"; c.style.height=size.y+"px"; }
+      this._dpr = dpr; this._size = size;
+      if(this._gl) this._gl.viewport(0,0,w,h);
+    },
+    _draw:function(){
+      if(!this._map || !this._canvas) return;
+      this._resize();
+      const map = this._map, c = this._canvas, topLeft = map.containerPointToLayerPoint([0,0]);
+      L.DomUtil.setPosition(c,topLeft);
+      if(this._gl){ this._gl.clearColor(0,0,0,0); this._gl.clear(this._gl.COLOR_BUFFER_BIT); }
+      else if(this._ctx){ this._ctx.setTransform(1,0,0,1,0,0); this._ctx.clearRect(0,0,c.width,c.height); }
+      if(!particleData || !particleMeta) return;
+      const M = particleMeta, frame = nearestParticleFrame(), frameSize = M.width*M.height;
+      if(this._gl){
+        const gl = this._gl;
+        if(this._frame!==frame){
+          gl.bindTexture(gl.TEXTURE_2D,this._texture);
+          gl.texImage2D(gl.TEXTURE_2D,0,gl.LUMINANCE,M.width,M.height,0,gl.LUMINANCE,gl.UNSIGNED_BYTE,particleData.subarray(frame*frameSize,(frame+1)*frameSize));
+          this._frame = frame;
+        }
+        const z = map.getZoom(), origin = map.project(map.containerPointToLatLng([0,0]),z);
+        gl.useProgram(this._program);
+        gl.uniform2f(this._u.resolution,this._size.x,this._size.y);
+        gl.uniform2f(this._u.origin,origin.x,origin.y);
+        gl.uniform2f(this._u.texel,1/M.width,1/M.height);
+        gl.uniform1f(this._u.zoom,z);
+        gl.uniform4f(this._u.bounds,M.west,M.south,M.east,M.north);
+        gl.drawArrays(gl.TRIANGLES,0,6);
+      } else {
+        if(this._fallbackFrame!==frame){
+          const off = this._fallback; off.width=M.width; off.height=M.height;
+          const octx = off.getContext("2d"), img = octx.createImageData(M.width,M.height);
+          for(let i=0;i<frameSize;i++){
+            const cloud = particleData[frame*frameSize+i]/100;
+            const col=i%M.width, row=Math.floor(i/M.width), edge=Math.min(col,M.width-1-col,row,M.height-1-row)/10;
+            const fade=Math.max(0,Math.min(1,edge)), feather=fade*fade*(3-2*fade);
+            img.data[i*4]=img.data[i*4+1]=img.data[i*4+2]=255;
+            img.data[i*4+3]=Math.round(255*cloudAlpha(cloud)*feather);
+          }
+          octx.putImageData(img,0,0); this._fallbackFrame=frame;
+        }
+        const ctx=this._ctx, nw=map.latLngToContainerPoint([M.north,M.west]), se=map.latLngToContainerPoint([M.south,M.east]);
+        ctx.setTransform(this._dpr,0,0,this._dpr,0,0); ctx.imageSmoothingEnabled=true; ctx.imageSmoothingQuality="high";
+        ctx.drawImage(this._fallback,nw.x,nw.y,se.x-nw.x,se.y-nw.y);
+      }
+    }
+  });
+  return new CloudField({
+    attribution:'云量：<a href="https://www.ecmwf.int/en/forecasts/datasets/open-data" target="_blank" rel="noopener">ECMWF IFS</a> 0.25° · CC BY 4.0'
+  });
+}
+function cloudOn(){ return document.getElementById("cloudToggle").checked; }
+function syncCloudLayer(){
+  const visible = mapMode === "particle" && cloudOn();
+  document.body.classList.toggle("cloud-off",mapMode === "particle" && !cloudOn());
+  if(!visible){
+    if(cloudParticleLayer && map.hasLayer(cloudParticleLayer)) map.removeLayer(cloudParticleLayer);
+    return;
+  }
+  if(!cloudParticleLayer) cloudParticleLayer = createCloudParticleLayer();
+  if(!map.hasLayer(cloudParticleLayer)) cloudParticleLayer.addTo(map);
+  queueParticleDraw();
+}
+function queueParticleDraw(){
+  if(particleDrawQueued || mapMode!=="particle" || !cloudOn() || !cloudParticleLayer) return;
+  particleDrawQueued = true;
+  requestAnimationFrame(()=>{
+    particleDrawQueued=false;
+    if(cloudParticleLayer && cloudParticleLayer._queue) cloudParticleLayer._queue();
+  });
+}
+function weatherLabelActionAt(event, fallback){
+  const x = event?.clientX, y = event?.clientY;
+  if(!Number.isFinite(x) || !Number.isFinite(y) || (x === 0 && y === 0)) return fallback;
+  let action = null, nearest = Infinity;
+  document.querySelectorAll(".map-text-label.clickable").forEach(label=>{
+    const text = label.querySelector(".map-text-label-value");
+    if(!text || !weatherLabelActions.has(label)) return;
+    const r = text.getBoundingClientRect();
+    if(x < r.left-1 || x > r.right+1 || y < r.top-1 || y > r.bottom+1) return;
+    const d = (x-(r.left+r.right)/2)**2 + (y-(r.top+r.bottom)/2)**2;
+    if(d < nearest){ nearest = d; action = weatherLabelActions.get(label); }
+  });
+  return action || fallback;
+}
+function textMarker(lat,lon,name,cls,onClick){
+  const interactive = typeof onClick === "function";
+  const marker = L.marker([lat,lon],{
+    pane:"labelPane", interactive, keyboard:interactive,
+    title:interactive ? `${name}，点击查看天气` : undefined,
+    icon:L.divIcon({
+      className:"", html:`<div class="map-text-label ${cls}${interactive ? " clickable" : ""}"><span class="map-text-label-value">${name}</span></div>`,
+      iconSize:[0,0], iconAnchor:[0,0]
+    })
+  });
+  if(interactive){
+    const activate = ()=>{ stopPlay(); closeOtherTips(); onClick(); };
+    marker.on("add",()=>{
+      const label = marker._icon?.querySelector(".map-text-label");
+      if(label) weatherLabelActions.set(label,activate);
+      marker._icon?.addEventListener("keydown",e=>{
+        if(e.key !== "Enter" && e.key !== " ") return;
+        e.preventDefault(); e.stopPropagation(); activate();
+      });
+    });
+    marker.on("click",e=>weatherLabelActionAt(e.originalEvent,activate)());
+  }
+  return marker;
+}
+function setupParticleMode(){
+  const majors = new Set(["北京市","天津市","上海市","重庆市","石家庄市","太原市","呼和浩特市","沈阳市","长春市","哈尔滨市","南京市","杭州市","合肥市","福州市","南昌市","济南市","郑州市","武汉市","长沙市","广州市","南宁市","海口市","成都市","贵阳市","昆明市","拉萨市","西安市","兰州市","西宁市","银川市","乌鲁木齐市","香港特别行政区","澳门特别行政区","台北市"]);
+  majorLabelLayer = L.layerGroup(DATA.cities.filter(c=>majors.has(c.name)).map(c=>textMarker(c.lat,c.lon,c.name,"major",()=>showCity(c.name,c))));
+  cityLabelLayer = L.layerGroup(DATA.cities.map(c=>textMarker(c.lat,c.lon,c.name,"city",()=>showCity(c.name,c))));
+  spotLabelLayer = L.layerGroup(SPOTS.map(s=>textMarker(s.lat,s.lon,s.name,"spot",()=>showSpot(s))));
+  countyLabelLayer = L.layerGroup();
+  map.on("zoomend moveend",updateCountyLabels);
+  document.querySelectorAll("#modeTabs button").forEach(btn=>btn.addEventListener("click",()=>setMapMode(btn.dataset.mode)));
+  document.getElementById("cloudToggle").addEventListener("change",()=>{
+    syncCloudLayer(); updateParticlePanel();
+    if(cloudOn()){
+      showMsg("正在加载 IFS 15 天云场…");
+      ensureParticleData().catch(()=>{});
+    }
+  });
+  map.on("zoomend",updateParticleLabels);
+}
+function updateParticleLabels(){
+  if(mapMode !== "particle") return;
+  const z = map.getZoom();
+  const sync = (layer,on)=>{ if(!layer) return; if(on && !map.hasLayer(layer)) layer.addTo(map); if(!on && map.hasLayer(layer)) map.removeLayer(layer); };
+  sync(majorLabelLayer,z < 5.2);
+  sync(cityLabelLayer,z >= 5.2);
+  sync(spotLabelLayer,z >= 7.2 && document.getElementById("spotToggle").checked);
+}
+function updateCountyLabels(){
+  if(!countyLabelLayer) return;
+  const show = mapMode === "county" && map.getZoom() >= 8;
+  if(!show){
+    countyLabelLayer.clearLayers();
+    if(map.hasLayer(countyLabelLayer)) map.removeLayer(countyLabelLayer);
+    return;
+  }
+  countyLabelLayer.clearLayers();
+  const bounds = map.getBounds().pad(0.08);
+  for(const a of areas){
+    const c = a.c;
+    if(!c || c.lat == null || c.lon == null || !bounds.contains([c.lat,c.lon])) continue;
+    const name = a.feature?.properties?.name || a.name;
+    countyLabelLayer.addLayer(textMarker(c.lat,c.lon,name,"county"));
+  }
+  if(document.getElementById("spotToggle").checked){
+    for(const s of SPOTS){
+      if(bounds.contains([s.lat,s.lon]))
+        countyLabelLayer.addLayer(textMarker(s.lat,s.lon,s.name,"spot county-spot"));
+    }
+  }
+  if(!map.hasLayer(countyLabelLayer)) countyLabelLayer.addTo(map);
+}
+function updateParticlePanel(){
+  if(!particleMeta || !particleMeans) return;
+  const frame = nearestParticleFrame(), selectedHour = Math.round(hourFloat), d = particleDate(selectedHour), mean = particleMeans[frame];
+  document.getElementById("dateBig").textContent = `${d.m}月${d.d}日 ${d.h}时`;
+  document.getElementById("dateSub").textContent = `${d.weekday} · ${d.y}-${String(d.m).padStart(2,"0")}-${String(d.d).padStart(2,"0")} ${String(d.h).padStart(2,"0")}:00 · 预报 +${selectedHour}h`;
+  document.getElementById("meanNum").textContent = mean.toFixed(0);
+  document.getElementById("meanDesc").textContent = cloudOn()
+    ? `当前时次全国网格平均总云量 ${mean.toFixed(1)}%。白色云场按真实网格连续插值；0% 全透明，100% 仍可隐约看到卫星图。`
+    : `白色云场已关闭，当前仅显示卫星图。打开工具栏“云场”可恢复；当前时次全国网格平均总云量 ${mean.toFixed(1)}%。`;
+  document.getElementById("fetchTime").textContent = `云场：${particleMeta.cycle} · ECMWF IFS 0.25° · 85 个原始时次 / 15 天`;
+  document.getElementById("curDate").innerHTML = `${d.m}/${d.d} ${String(d.h).padStart(2,"0")}时<small>+${selectedHour}h · ${frame+1} / ${particleMeta.frames}</small>`;
+  document.querySelectorAll(".day-labels span").forEach(s=>s.classList.toggle("on",Math.abs(+s.dataset.i-selectedHour)<24));
+}
+function renderParticles(hf){
+  if(!particleMeta){ updateSliderUI(); return; }
+  hourFloat = Math.max(0,Math.min(timeMax(),hf));
+  updateParticlePanel(); updateSliderUI(); queueParticleDraw();
+}
+/* ---------- 双模式时间轴同步：县区按天、卫星图按小时，共用同一条北京时间轴 ---------- */
+function countyDayStartUtc(){ return Date.parse(DATA.dates[0] + "T00:00:00+08:00"); }
+function syncHourFromDay(){
+  if(!particleMeta) return;
+  const t = (countyDayStartUtc() + dayFloat*86400000 - Date.parse(particleMeta.startUtc))/3600000;
+  hourFloat = Math.max(0, Math.min(particleMeta.hours[particleMeta.hours.length-1], t));
+}
+function syncDayFromHour(){
+  if(!particleMeta) return;
+  const t = (Date.parse(particleMeta.startUtc) + hourFloat*3600000 - countyDayStartUtc())/86400000;
+  dayFloat = Math.max(0, Math.min(DATA.dates.length-1, Math.floor(t + 1e-6)));
+}
+function setMapMode(mode){
+  if(mode === mapMode) return;
+  stopPlay(); mapMode = mode;
+  applySpotRadii();
+  const on = mode === "particle";
+  document.body.classList.toggle("particle-mode",on);
+  document.title = on ? "全国云量预报地图 · IFS 15天" : "全国云量预报地图 · 近期11天";
+  document.querySelectorAll("#modeTabs button").forEach(b=>b.classList.toggle("on",b.dataset.mode===mode));
+  document.getElementById("layerTabs").style.display = on ? "none" : "flex";
+  document.getElementById("terrainControl").style.display = on ? "none" : "flex";
+  document.getElementById("cloudToggleControl").style.display = on ? "flex" : "none";
+  document.getElementById("particleNote").style.display = on ? "block" : "none";
+  document.getElementById("meanLab").textContent = on ? "% 全国网格平均云量" : "% 全国城市平均云量";
+  document.getElementById("vMax").textContent = on ? "厚" : "阴";
+  document.getElementById("vMin").textContent = on ? "薄" : "晴";
+  document.querySelectorAll(".rank-title,#sunRank,#cloudRank").forEach(el=>el.style.display=on?"none":"");
+  document.getElementById("vInd").style.display = "none";
+  if(on){
+    [baseChinaLayer,countyFillLayer,terrainLayer].forEach(l=>{if(l && map.hasLayer(l)) map.removeLayer(l);});
+    if(!satelliteLayer){
+      satelliteLayer = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",{
+        pane:"satellitePane", className:"satellite-tile", minZoom:3, maxZoom:11, noWrap:true,
+        updateWhenZooming:false, attribution:'影像：<a href="https://www.esri.com/en-us/home" target="_blank" rel="noopener">Esri</a>, Maxar, Earthstar Geographics'
+      });
+      satelliteLayer.on("tileerror",()=>{ if(!satelliteWarned){ satelliteWarned=true; showMsg("卫星影像加载较慢，请检查网络"); } });
+    }
+    satelliteLayer.addTo(map);
+    syncCloudLayer();
+    if(provOutlineLayer) provOutlineLayer.setStyle({color:"rgba(255,255,255,.55)",weight:1.1});
+    if(cityOutlineLayer) cityOutlineLayer.setStyle({color:"#ffffff",weight:.8,opacity:.30});
+    if(particleMeta){
+      syncHourFromDay();
+      setMapMode._started = true;
+    }
+    buildTimeLabels(); updateOverlayVis(); updateParticleLabels(); renderParticles(hourFloat);
+    if(cloudOn()){
+      showMsg("正在加载 IFS 15 天云场…");
+      ensureParticleData().catch(()=>{});
+    }
+  } else {
+    [satelliteLayer,cloudParticleLayer,majorLabelLayer,cityLabelLayer,spotLabelLayer].forEach(l=>{if(l && map.hasLayer(l)) map.removeLayer(l);});
+    if(baseChinaLayer && !map.hasLayer(baseChinaLayer)) baseChinaLayer.addTo(map);
+    if(countyFillLayer && !map.hasLayer(countyFillLayer)) countyFillLayer.addTo(map);
+    if(terrainOn() && terrainLayer && !map.hasLayer(terrainLayer)) terrainLayer.addTo(map);
+    if(provOutlineLayer) provOutlineLayer.setStyle({color:"rgba(17,17,17,.85)",weight:1.3});
+    if(cityOutlineLayer) cityOutlineLayer.setStyle({color:STYLE.cityOutline.color,weight:STYLE.cityOutline.weight,opacity:STYLE.cityOutline.opacity});
+    syncDayFromHour();
+    buildTimeLabels(); updateOverlayVis(); render(dayFloat);
+  }
+  updateCountyLabels();
+  requestAnimationFrame(updateToolbarFade);
 }
 
 /* ---------- 渲染 ---------- */
 function render(df){
   dayFloat = Math.max(0, Math.min(DATA.dates.length-1, df));
   const i0 = Math.floor(dayFloat), i1 = Math.min(i0+1, DATA.dates.length-1), t = dayFloat - i0;
-  for(const {layer, name, cloud} of areas){
-    const v = cloud[i0] + (cloud[i1]-cloud[i0])*t;
-    layer.setStyle({fillColor: cloudColor(v)});
-    if(layer.isTooltipOpen()){
-      layer.getTooltip().setContent(`<b>${name}</b><br>云量 ${Math.round(v)}% · ${cloudWord(v)}`);
+  if(countyGL){
+    // GPU 管线：改两个 uniform 即完成 2875 县重绘
+    countyGL.setDayFloat(dayFloat);
+    countyGL.setChannel(CITY_KEY[cloudLayer]);
+    countyGL.refreshTip();
+  } else {
+    // 县数量大，播放时逐帧 setStyle 会触发 Canvas 整幅重绘；先挂起重绘，最后统一画一帧
+    const R = cntyFillRenderer;
+    const origRedraw = R ? R._redraw : null;
+    if(R) R._redraw = function(){};
+    for(const {layer, name, c} of areas){
+      const arr = cityArr(c);
+      const v = arr[i0] + (arr[i1]-arr[i0])*t;
+      layer.setStyle({fillColor: cloudColor(v)});
+      if(layer.isTooltipOpen()){
+        layer.getTooltip().setContent(layerTipHTML(name, c.cloud, c.cl, c.cm, c.ch));
+      }
     }
+    if(R){ R._redraw = origRedraw; R._redraw(); }
   }
-  for(const {m, s} of spotMarkers){
-    const v = s.daily[i0] + (s.daily[i1]-s.daily[i0])*t;
+  for(const {m, particleDot, s} of spotMarkers){
+    const arr = spotArr(s);
+    const v = arr[i0] + (arr[i1]-arr[i0])*t;
     m.setStyle({fillColor: cloudColor(v)});
+    particleDot.setStyle({fillColor: cloudColor(v)});
     if(m.isTooltipOpen()){
-      m.getTooltip().setContent(`<b>${s.name}</b><br>云量 ${Math.round(v)}% · ${cloudWord(v)} · 点击查看逐小时预报`);
+      m.getTooltip().setContent(layerTipHTML(s.name, s.daily, s.dl, s.dm, s.dh, "点击查看逐小时预报"));
     }
   }  const day = Math.round(dayFloat);
   updatePanel(day);
@@ -1247,24 +2873,29 @@ function updatePanel(day){
   if(selectedSpot){ drawHourly(day); markSpotBar(day); }
 }
 function updateSliderUI(){
-  const pct = dayFloat/(DATA.dates.length-1)*100;
+  const value = mapMode === "particle" ? hourFloat : dayFloat, max = timeMax();
+  const pct = max ? value/max*100 : 0;
   document.getElementById("fill").style.width = pct + "%";
   document.getElementById("handle").style.left = pct + "%";
 }
 
-/* ---------- 滑块交互 ---------- */
+/* ---------- 滑块交互：填色逐日，云场逐小时 ---------- */
 function bindSlider(){
   const track = document.getElementById("track");
   const handle = document.getElementById("handle");
   let dragging = false;
-  const posToDay = clientX => {
-    const r = track.getBoundingClientRect();
-    return Math.max(0, Math.min(DATA.dates.length-1,
-      (clientX - r.left)/r.width * (DATA.dates.length-1)));
+  const posToValue = clientX => {
+    const r = track.getBoundingClientRect(), max = timeMax();
+    return Math.max(0, Math.min(max,(clientX-r.left)/r.width*max));
   };
-  const down = e=>{ dragging = true; stopPlay(); render(posToDay(e.clientX ?? e.touches[0].clientX)); e.preventDefault(); };
-  const move = e=>{ if(dragging) render(posToDay(e.clientX ?? e.touches[0].clientX)); };
-  const up = ()=>{ if(dragging){ dragging=false; render(Math.round(dayFloat)); } };
+  const update = value => mapMode === "particle" ? renderParticles(value) : render(value);
+  const down = e=>{ dragging=true; stopPlay(); update(posToValue(e.clientX ?? e.touches[0].clientX)); e.preventDefault(); };
+  const move = e=>{ if(dragging) update(posToValue(e.clientX ?? e.touches[0].clientX)); };
+  const up = ()=>{ if(dragging){
+    dragging=false;
+    const value = mapMode === "particle" ? (particleMeta ? particleMeta.hours[nearestParticleFrame()] : 0) : Math.round(dayFloat);
+    update(value);
+  } };
   handle.addEventListener("pointerdown", down);
   track.addEventListener("pointerdown", down);
   window.addEventListener("pointermove", move);
@@ -1274,16 +2905,24 @@ function bindSlider(){
 /* ---------- 播放 ---------- */
 function togglePlay(){ playing ? stopPlay() : startPlay(); }
 function startPlay(){
-  if(dayFloat >= DATA.dates.length-1) render(0);
+  const particle = mapMode === "particle", max = timeMax(), duration = particle ? HOUR_MS : DAY_MS;
+  if(particle && !particleMeta) return;
+  if((particle ? hourFloat : dayFloat) >= max) particle ? renderParticles(0) : render(0);
   playing = true;
   document.getElementById("playIcon").innerHTML = '<path d="M6 5h4v14H6zM14 5h4v14h-4z"/>';
   let last = performance.now();
   const step = now=>{
     if(!playing) return;
-    const dt = now - last; last = now;
-    let nf = dayFloat + dt/DAY_MS;
-    if(nf >= DATA.dates.length-1){ nf = DATA.dates.length-1; render(nf); stopPlay(); return; }
-    render(nf);
+    const dt = now-last; last = now;
+    if(mapMode === "particle"){
+      let nf = hourFloat + dt/HOUR_MS;
+      if(nf >= timeMax()){ nf=timeMax(); renderParticles(nf); stopPlay(); return; }
+      renderParticles(nf);
+    } else {
+      let nf = dayFloat + dt/DAY_MS;
+      if(nf >= DATA.dates.length-1){ nf=DATA.dates.length-1; render(nf); stopPlay(); return; }
+      render(nf);
+    }
     rafId = requestAnimationFrame(step);
   };
   rafId = requestAnimationFrame(step);
@@ -1294,5 +2933,6 @@ function stopPlay(){
   document.getElementById("playIcon").innerHTML = '<path d="M8 5v14l11-7z"/>';
 }
 </script>
-</body>
-</html>
+
+
+</body></html>

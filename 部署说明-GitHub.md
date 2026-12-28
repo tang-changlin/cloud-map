@@ -1,44 +1,44 @@
-# 全国云量预报地图 · GitHub 部署说明
+# 全国云量预报地图：GitHub 部署与版本规则
 
-部署后效果：GitHub Pages 托管网页（永久免费、不休眠），GitHub Actions 每天北京时间 09:10 和 21:10 自动抓取最新 11 天预报数据并提交回仓库，网页数据随之更新。
+## 部署方式
 
-## 一、创建仓库
+- 静态文件部署在 GitHub Pages：分支 `main`，目录 `/ (root)`。
+- 每次推送代码到 `main`，GitHub Pages 会自动重新部署。
+- 不需要运行 `server.js` 或 `Dockerfile`；这两个文件只保留给支持后端的环境。
+- 高德 `/ssr/place/` 链接的自动网页解析依赖同源后端，GitHub Pages 不支持。带经纬度的链接（如 `uri.amap.com/marker?...`）可直接导入，也可使用「＋ 地图选点」。
 
-1. 注册 / 登录 GitHub（https://github.com）
-2. 右上角「+」→「New repository」
-3. 仓库名随意（例如 `cloud-map`），**必须选 Public**（免费版 Pages 只支持公开仓库）
-4. 不要勾选「Add a README」，直接点「Create repository」
+## 数据自动更新
 
-## 二、上传项目文件
+`.github/workflows/update.yml` 在北京时间每天 09:10、21:10 自动运行，也可在 Actions 页面手动触发「更新天气与云场数据」。它会：
 
-1. 在 Kimi 对话的「全部文件」卡片里下载整个项目，解压
-2. 打开新建的仓库页面，点「uploading an existing file」链接
-3. 把解压后的**所有文件和文件夹**（包括 `.github` 文件夹、`.nojekyll`）拖进上传区，点「Commit changes」
-   - 注意：`.github` 和 `.nojekyll` 是隐藏文件，Mac 在文件夹里按 `Cmd + Shift + .` 显示；Windows 需在文件资源管理器勾选「隐藏的项目」
-   - 网页上传如果提示文件太多，可分两次：先传 `.github` 文件夹，再传其余文件
+1. 更新 370 个城市和 164 个景点；
+2. 更新 2875 个县区；
+3. 自动选择最新完整的 ECMWF IFS 00Z 或 12Z，并生成 85 时次、0.25° 云场；
+4. 校验数据窗口和文件完整性后，以 `数据更新 YYYY-MM-DD HH:mm UTC` 单独提交并推送。
 
-## 三、开启 Pages（网页托管）
+代码提交与数据提交分开，因此回退代码时不需要回退天气数据。
 
-1. 仓库页 →「Settings」→ 左侧「Pages」
-2. 「Source」选 **Deploy from a branch**
-3. 「Branch」选 **main**，文件夹选 **/(root)**，点「Save」
-4. 等 1–2 分钟，刷新该页面，顶部会出现网址：`https://你的用户名.github.io/仓库名/`
+## 后续每次修改的规则
 
-## 四、开启自动更新（Actions）
+1. **一次需求一个小提交**：每个功能、修复或样式修改单独提交，不把多个无关修改混在一起。
+2. **提交信息可检索**：功能使用 `功能：…`，修复使用 `修复：…`，样式使用 `样式：…`，数据更新由机器人使用 `数据更新…`。
+3. **只快进、不强推**：`main` 不使用 `git push --force`，不执行 `git reset` 后覆盖远端。历史保持线性，优先在合并后使用普通提交或 `git pull --rebase` 整理本地未推送提交。
+4. **回退用反向提交**：优先执行 `git revert <commit>`，生成一个“撤销修改”的新提交。该操作不改变旧历史，也不会影响后续数据提交。若数据仍要保留，只回退对应的代码提交，不回退 `数据更新…` 提交。
+5. **推送即发布**：回退提交推送到 `main` 后，GitHub Pages 自动部署回退后的版本。回退结果在 GitHub 的 commit 历史中可直接查看。
+6. **大文件不进仓库**：不要提交 `node_modules`、`dist` 或数百 MB 的地形包。当前 3—11 级地形从已核对完整的旧版资源地址加载。
 
-1. 仓库页 →「Settings」→ 左侧「Actions」→「General」
-2. 拉到「Workflow permissions」，选 **Read and write permissions**，点「Save」
-3. 点顶部「Actions」标签，如提示启用工作流，点「I understand my workflows, go ahead and enable them」
-4. 左侧选「更新云量数据」→ 右侧「Run workflow」→「Run workflow」手动跑一次验证
-5. 约 1–2 分钟后任务变绿勾，仓库里 `data.json` 的提交记录出现「数据更新 …」即成功
+## 常用命令
 
-## 五、验证
+```bash
+# 查看历史
+ git log --oneline --graph --decorate -30
 
-打开 `https://你的用户名.github.io/仓库名/`，「全国概况」窗口底部的「数据采集时间」应显示最近一次抓取时间。此后每天 09:10 / 21:10（北京时间）自动更新，无需任何操作。
+# 回退某一个代码提交，并生成新的反向提交
+ git revert <commit>
 
-## 常见问题
+# 撤销全部提交后的历史（GitHub 页面操作）
+# 在对应 commit 页面选择 Revert，然后生成 Pull Request 并合并。
 
-- **网页 404**：Pages 生效需 1–2 分钟；确认仓库是 Public、第三步已保存
-- **Actions 任务红叉**：一般是第四步的「Read and write permissions」没开；偶发是 Open-Meteo 接口超时，手动再 Run 一次即可（抓取失败不会破坏旧数据）
-- **想停用自动更新**：Actions → 更新云量数据 → 右上「⋯」→「Disable workflow」
-- **server.js / Dockerfile**：这两个文件是给 Kimi 动态版用的，GitHub 方案用不到，留着不影响
+# 推送后查看 GitHub Pages 状态
+# 仓库 → Actions → pages-build-deployment
+```
