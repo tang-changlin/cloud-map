@@ -9,12 +9,13 @@
 
 ## 数据自动更新
 
-`.github/workflows/update.yml` 在北京时间每天 09:10、21:10 自动运行，也可在 Actions 页面手动触发「更新天气与云场数据」。它会：
+`.github/workflows/update.yml` 在北京时间每天 09:10、21:10 自动运行，也可在 Actions 页面手动触发「更新云量数据」。当前远程工作流会：
 
 1. 更新 370 个城市和 164 个景点；
-2. 更新 2875 个县区；
-3. 自动选择最新完整的 ECMWF IFS 00Z 或 12Z，并生成 85 时次、0.25° 云场；
-4. 校验数据窗口和文件完整性后，以 `数据更新 YYYY-MM-DD HH:mm UTC` 单独提交并推送。
+2. 校验脚本以原子方式写入 `data.json` 和 `spots.json`，抓取失败时保留旧数据；
+3. 有变化时，以 `数据更新 YYYY-MM-DD HH:mm UTC` 单独提交并推送。
+
+县区数据与 ECMWF IFS 云场已纳入 Git 版本管理，但**当前远程定时工作流尚不自动更新它们**。仓库保留了 `update_counties.js` 和 `build_ifs_cloud.py`，供受控更新使用；只有将完整工作流写入 `.github/workflows/update.yml` 后，才能把县区和云场描述为自动更新。
 
 代码提交与数据提交分开，因此回退代码时不需要回退天气数据。
 
@@ -31,14 +32,16 @@
 
 ```bash
 # 查看历史
- git log --oneline --graph --decorate -30
+git log --oneline --graph --decorate -30
 
 # 回退某一个代码提交，并生成新的反向提交
- git revert <commit>
+git revert <commit>
 
-# 撤销全部提交后的历史（GitHub 页面操作）
-# 在对应 commit 页面选择 Revert，然后生成 Pull Request 并合并。
+# 正常推送反向提交；不要强推
+git push origin main
 
 # 推送后查看 GitHub Pages 状态
 # 仓库 → Actions → pages-build-deployment
 ```
+
+也可在 GitHub 对应 commit 页面选择 **Revert**，生成 Pull Request 后合并；不要删除旧提交或重写远程历史。
