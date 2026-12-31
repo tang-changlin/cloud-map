@@ -41,7 +41,7 @@
 
   /* ---------- floating panel ---------- */
   .panel{
-    position:fixed; z-index:900; top:64px; right:16px;
+    position:fixed; z-index:1200; top:64px; right:16px;
     width:330px; max-height:calc(100vh - 70px); overflow-y:auto;
     background:var(--card); border:1px solid var(--line); border-radius:7px;
     padding:14px 16px 12px;
@@ -106,16 +106,6 @@
   .pstrip .pv{ font-size:7.5px; color:#3a6ea8; line-height:1.25; white-space:nowrap; font-feature-settings:"tnum"; }
   .pstrip .pb{ width:58%; background:#4a8fd4; border-radius:1.5px 1.5px 0 0; opacity:.85; }
   #hourlyChart{ position:relative; }
-  .htip{
-    position:absolute; z-index:5; transform:translate(-50%,-100%);
-    background:#111; color:#fff; font-size:10.5px; line-height:1.4;
-    padding:4px 7px; border-radius:4px; max-width:270px; white-space:normal; pointer-events:none;
-    font-feature-settings:"tnum";
-  }
-  .htip::after{
-    content:""; position:absolute; top:100%; left:50%; transform:translateX(-50%);
-    border:4px solid transparent; border-top-color:#111;
-  }
   /* 逐时天气分段标注带（24列太窄，相同天气合并显示；窄分段用双行文字） */
   .wxband{ display:flex; gap:1px; height:20px; margin:1px 0 0; }
   .wxband .wxseg{ display:flex; align-items:center; justify-content:center; overflow:hidden; border-radius:1.5px; }
@@ -257,12 +247,12 @@
 
   /* ---------- 右下缩放级别与实际距离标尺 ---------- */
   .zoom-level{
-    position:fixed; z-index:1000; right:12px; bottom:calc(76px + env(safe-area-inset-bottom,0px));
+    position:fixed; z-index:1300; right:12px; bottom:calc(76px + env(safe-area-inset-bottom,0px));
     min-width:30px; padding:4px 6px; text-align:center; line-height:1; pointer-events:none;
     background:#fff; border:1px solid var(--line); border-radius:4px; box-shadow:0 1px 4px rgba(0,0,0,.08);
   }
   .zoom-level-value{ display:block; font-size:12px; line-height:1; font-weight:700; color:var(--ink); font-feature-settings:"tnum"; }
-  .distance-scale{ position:fixed; z-index:1001; right:0; bottom:0; margin-bottom:calc(42px + env(safe-area-inset-bottom,0px)) !important; margin-right:12px !important; }
+  .distance-scale{ position:fixed; z-index:1301; right:0; bottom:0; margin-bottom:calc(42px + env(safe-area-inset-bottom,0px)) !important; margin-right:12px !important; }
   .distance-scale .leaflet-control-scale-line{
     padding:2px 4px 1px; background:rgba(255,255,255,.90); border-color:rgba(17,17,17,.65);
     font-size:9px; line-height:1.25; color:var(--ink); font-feature-settings:"tnum";
@@ -496,6 +486,7 @@
     </div>
     <div class="mean-desc rec" id="spotRecommend" style="margin:6px 0 2px"></div>
     <div class="sec-title" style="border-top:none;padding-top:8px;margin-top:4px" id="spotDayLabel">逐小时云量</div>
+    <div class="readout" id="spotHourReadout" aria-live="polite">悬停或点击柱状图查看数值</div>
     <div id="hourlyChart"></div>
     <div class="mean-desc" id="spotHourStat" style="margin-top:4px"></div>
     <div class="sec-title">近11天 · 每日云量</div>
@@ -2216,29 +2207,27 @@ function drawHourly(day){
   // 逐小时四层云量柱状图（综合/高/中/低 × 24列），颜色与云量配色同步
   const chart = document.getElementById("hourlyChart");
   chart.innerHTML = "";
-  // 悬浮信息窗：悬停跟随，点击钉住（悬停与点击为同一窗口）
+  // 逐时详情：与逐日共用 readout 浅色信息栏；悬停更新，点击保留所选小时
   let pinnedH = -1;
-  const tip = document.createElement("div");
-  tip.className = "htip";
-  tip.style.display = "none";
-  const showTip = h => {
-    tip.textContent = `${h}时 · ${wtext(ws[h])} · 综合 ${hs[h]}%` +
+  const hourReadout = document.getElementById("spotHourReadout");
+  const resetHourDetail = ()=>{ hourReadout.textContent = "悬停或点击柱状图查看数值"; };
+  const showHourDetail = h => {
+    hourReadout.textContent = `${md} ${h}时 · ${wtext(ws[h])} · 综合 ${hs[h]}%` +
       (hhA[h] != null ? ` · 高 ${hhA[h]}% · 中 ${hmA[h]}% · 低 ${hlA[h]}%` : "") +
       (ct[h] != null && ct[h] > 0 ? ` · 云顶 ${(ct[h]/1000).toFixed(1)}km` : "") +
       ` · 降水 ${pr[h]}mm` + (tp[h] != null ? ` · 气温 ${tp[h]}°` : "");
-    tip.style.left = Math.max(12, Math.min(88, (h+0.5)/24*100)) + "%";
-    tip.style.top = "-4px";
-    tip.style.display = "block";
   };
-  const hideTip = ()=>{ if(pinnedH < 0) tip.style.display = "none"; };
+  resetHourDetail();
   const grid = document.createElement("div");
   grid.className = "hgrid";
   const bindCell = (cell, h)=>{
-    cell.addEventListener("mouseenter", ()=> showTip(h));
-    cell.addEventListener("mouseleave", hideTip);
+    cell.addEventListener("mouseenter", ()=> showHourDetail(h));
+    cell.addEventListener("mouseleave", ()=>{
+      if(pinnedH >= 0) showHourDetail(pinnedH); else resetHourDetail();
+    });
     cell.addEventListener("click", ()=>{
       pinnedH = (pinnedH === h) ? -1 : h;
-      if(pinnedH >= 0) showTip(h); else tip.style.display = "none";
+      if(pinnedH >= 0) showHourDetail(pinnedH); else resetHourDetail();
       if(mapMode === "particle"){
         stopPlay();
         syncSpotTimeline(day,h);
@@ -2339,7 +2328,6 @@ function drawHourly(day){
     }
     band.appendChild(seg);
   });
-  chart.appendChild(tip);
   chart.appendChild(grid);
   chart.appendChild(band);
   chart.appendChild(ps);
