@@ -1,17 +1,27 @@
-name: 更新云量数据
+name: 更新天气与云场数据
 
 on:
   schedule:
-    # 每天北京时间 09:10 和 21:10 各抓一次（此处为 UTC 时间）
+    # 每天北京时间 09:10 和 21:10（UTC 01:10、13:10）
     - cron: "10 1,13 * * *"
-  workflow_dispatch:   # 允许在 Actions 页面手动触发
+  workflow_dispatch:
+  push:
+    paths:
+      - "fetch_data.js"
+      - "update_counties.js"
+      - "build_ifs_cloud.py"
 
 permissions:
-  contents: write      # 允许工作流把新数据提交回仓库
+  contents: write
+
+concurrency:
+  group: weather-data-update
+  cancel-in-progress: false
 
 jobs:
   update:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 
@@ -19,13 +29,57 @@ jobs:
         with:
           node-version: 20
 
-      - name: 抓取最新天气数据
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 检查脚本语法
+        run: |
+          node --check fetch_data.js
+          node --check update_counties.js
+          python3 -m py_compile build_ifs_cloud.py
+
+      - name: 抓取城市与景点天气
         run: node fetch_data.js
 
-      - name: 提交更新（有变化时）
+      - name: 抓取县区天气
+        run: node update_counties.js
+
+      - name: 安装云场读取依赖
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libeccodes-dev
+          python -m pip install --upgrade pip
+          python -m pip install numpy requests pygrib
+
+      - name: 下载并生成 IFS 云场
+        run: python3 build_ifs_cloud.py
+
+      - name: 校验更新后的数据窗口
+        run: |
+          python3 - <<'PY'
+          import json, gzip
+          from pathlib import Path
+          p = Path('.')
+          d = json.loads((p / 'data.json').read_text())
+          s = json.loads((p / 'spots.json').read_text())
+          c = json.loads((p / 'counties_data.json').read_text())['features']
+          m = json.loads((p / 'cloud-grid.json').read_text())
+          assert len(d['dates']) == 11 and len(d['cities']) == 370
+          assert len(s) == 164 and all(len(x['daily']) == 11 and len(x['hourly']) == 264 for x in s)
+          assert len(c) == 2875 and all(len(x['cloud']) == 11 for x in c)
+          assert m['frames'] == 85 and m['step'] == 0.25
+          raw = (p / 'cloud-grid.bin').read_bytes()
+          assert raw == gzip.decompress((p / 'cloud-grid.bin.gz').read_bytes())
+          print('Data validation OK:', d['dates'][0], '~', d['dates'][-1], m['cycle'])
+          PY
+
+      - name: 提交并推送数据更新（保持线性历史）
         run: |
           git config user.name "cloud-map-bot"
           git config user.email "cloud-map-bot@users.noreply.github.com"
-          git add data.json spots.json
-          git diff --cached --quiet && echo "数据无变化" || git commit -m "数据更新 $(date -u +'%Y-%m-%d %H:%M') UTC"
-          git push
+          git add data.json spots.json counties_data.json cloud-grid.json cloud-grid.b64
+          git diff --cached --quiet && echo "数据无变化" && exit 0
+          git commit -m "数据更新 $(date -u +'%Y-%m-%d %H:%M') UTC"
+          git pull --rebase origin main
+          git push origin main
