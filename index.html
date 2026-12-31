@@ -255,19 +255,18 @@
     .spot-toggle span{ white-space:nowrap; }
   }
 
-  /* ---------- 右下缩放级别显示条 ---------- */
+  /* ---------- 右下缩放级别与实际距离标尺 ---------- */
   .zoom-level{
-    position:fixed; z-index:850; right:12px; bottom:calc(38px + env(safe-area-inset-bottom,0px));
-    width:132px; padding:7px 9px 6px; pointer-events:none;
-    background:rgba(255,255,255,.92); backdrop-filter:blur(6px);
-    border:1px solid var(--line); border-radius:6px; box-shadow:0 1px 4px rgba(0,0,0,.08);
+    position:fixed; z-index:1000; right:12px; bottom:calc(76px + env(safe-area-inset-bottom,0px));
+    min-width:30px; padding:4px 6px; text-align:center; line-height:1; pointer-events:none;
+    background:#fff; border:1px solid var(--line); border-radius:4px; box-shadow:0 1px 4px rgba(0,0,0,.08);
   }
-  .zoom-level-head{ display:flex; align-items:baseline; justify-content:space-between; gap:8px; }
-  .zoom-level-label{ font-size:10px; color:var(--ink-2); white-space:nowrap; }
-  .zoom-level-value{ font-size:12px; line-height:1; font-weight:700; color:var(--ink); }
-  .zoom-level-track{ height:4px; margin-top:6px; overflow:hidden; border-radius:3px; background:#e3e5df; }
-  .zoom-level-fill{ height:100%; width:0; border-radius:3px; background:var(--ink); transition:width .12s ease-out; }
-  .zoom-level-range{ display:flex; justify-content:space-between; margin-top:3px; font-size:9px; line-height:1; color:var(--ink-3); }
+  .zoom-level-value{ display:block; font-size:12px; line-height:1; font-weight:700; color:var(--ink); font-feature-settings:"tnum"; }
+  .distance-scale{ position:fixed; z-index:1001; right:0; bottom:0; margin-bottom:calc(42px + env(safe-area-inset-bottom,0px)) !important; margin-right:12px !important; }
+  .distance-scale .leaflet-control-scale-line{
+    padding:2px 4px 1px; background:rgba(255,255,255,.90); border-color:rgba(17,17,17,.65);
+    font-size:9px; line-height:1.25; color:var(--ink); font-feature-settings:"tnum";
+  }
 
   /* ---------- tooltip 分层云量（低/中/高柱状条 + 综合均值） ---------- */
   .ctip{
@@ -450,10 +449,8 @@
   <span id="vMin">晴</span>
 </div>
 
-<div class="zoom-level" id="zoomLevel" role="meter" aria-label="地图缩放级别" aria-valuemin="3" aria-valuemax="11" aria-valuenow="4.2">
-  <div class="zoom-level-head"><span class="zoom-level-label">缩放级别</span><span class="zoom-level-value" id="zoomLevelValue">4.2</span></div>
-  <div class="zoom-level-track"><div class="zoom-level-fill" id="zoomLevelFill"></div></div>
-  <div class="zoom-level-range"><span id="zoomLevelMin">3</span><span id="zoomLevelMax">11</span></div>
+<div class="zoom-level" id="zoomLevel" role="meter" aria-label="地图缩放级别" aria-valuemin="3" aria-valuemax="14" aria-valuenow="4.2">
+  <span class="zoom-level-value" id="zoomLevelValue">4.2</span>
 </div>
 
 <div class="search-box">
@@ -644,17 +641,18 @@ function dayWeatherSpot(s, i){
 }
 
 const map = L.map("map", {
-  center:[34.5, 106], zoom:4.2, minZoom:3, maxZoom:11,
+  center:[34.5, 106], zoom:4.2, minZoom:3, maxZoom:14,
   zoomControl:false, attributionControl:false, zoomSnap:0.2
 });
 L.control.zoom({position:"bottomleft"}).addTo(map);
+const distanceScale = L.control.scale({
+  position:"bottomright", metric:true, imperial:false, maxWidth:80, updateWhenIdle:false
+}).addTo(map);
+distanceScale.getContainer().classList.add("distance-scale");
+document.body.appendChild(distanceScale.getContainer());
 function updateZoomLevel(){
   const z = map.getZoom(), min = map.getMinZoom(), max = map.getMaxZoom();
-  const pct = max > min ? Math.max(0,Math.min(100,(z-min)/(max-min)*100)) : 100;
   document.getElementById("zoomLevelValue").textContent = z.toFixed(1);
-  document.getElementById("zoomLevelFill").style.width = pct + "%";
-  document.getElementById("zoomLevelMin").textContent = min;
-  document.getElementById("zoomLevelMax").textContent = max;
   const meter = document.getElementById("zoomLevel");
   meter.setAttribute("aria-valuemin",min); meter.setAttribute("aria-valuemax",max);
   meter.setAttribute("aria-valuenow",z.toFixed(1));
@@ -740,7 +738,7 @@ function createTerrainTiles(){
     tileSize:512,
     bounds:[[3.5,72],[54.5,136]],
     minZoom:3,
-    maxZoom:11,
+    maxZoom:14,
     maxNativeZoom:11,
     noWrap:true,
     keepBuffer:1,
@@ -2775,7 +2773,7 @@ function setMapMode(mode){
     [baseChinaLayer,countyFillLayer,terrainLayer].forEach(l=>{if(l && map.hasLayer(l)) map.removeLayer(l);});
     if(!satelliteLayer){
       satelliteLayer = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",{
-        pane:"satellitePane", className:"satellite-tile", minZoom:3, maxZoom:11, noWrap:true,
+        pane:"satellitePane", className:"satellite-tile", minZoom:3, maxZoom:14, maxNativeZoom:11, noWrap:true,
         updateWhenZooming:false, attribution:'影像：<a href="https://www.esri.com/en-us/home" target="_blank" rel="noopener">Esri</a>, Maxar, Earthstar Geographics'
       });
       satelliteLayer.on("tileerror",()=>{ if(!satelliteWarned){ satelliteWarned=true; showMsg("卫星影像加载较慢，请检查网络"); } });
