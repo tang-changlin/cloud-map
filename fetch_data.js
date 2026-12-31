@@ -1,152 +1,36 @@
-/* 数据抓取脚本（GitHub Actions 定时运行）
- * - 从 Open-Meteo 抓取「北京时间今天起未来 11 天」的数据
- * - 城市：逐日云量 / 天气 / 降水；景点：逐日 + 逐时
- * - 成功后原子写入 data.json / spots.json；失败时保留旧数据并以非零码退出
- */
+/* 一次性页面补丁：仅提交 14 级缩放、紧凑数字和实际距离标尺。 */
 const fs = require("fs");
-const path = require("path");
-
-const DIR = __dirname;
-const DATA_FILE = path.join(DIR, "data.json");
-const SPOTS_FILE = path.join(DIR, "spots.json");
-
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-function bjDate(offsetDays = 0) {
-  return new Date(Date.now() + 8 * 3600e3 + offsetDays * 86400e3).toISOString().slice(0, 10);
+const cp = require("child_process");
+const pairs = [
+  ["  /* ---------- 右下缩放级别显示条 ---------- */\n  .zoom-level{\n    position:fixed; z-index:850; right:12px; bottom:calc(38px + env(safe-area-inset-bottom,0px));\n    width:132px; padding:7px 9px 6px; pointer-events:none;\n    background:rgba(255,255,255,.92); backdrop-filter:blur(6px);\n    border:1px solid var(--line); border-radius:6px; box-shadow:0 1px 4px rgba(0,0,0,.08);\n  }\n  .zoom-level-head{ display:flex; align-items:baseline; justify-content:space-between; gap:8px; }\n  .zoom-level-label{ font-size:10px; color:var(--ink-2); white-space:nowrap; }\n  .zoom-level-value{ font-size:12px; line-height:1; font-weight:700; color:var(--ink); }\n  .zoom-level-track{ height:4px; margin-top:6px; overflow:hidden; border-radius:3px; background:#e3e5df; }\n  .zoom-level-fill{ height:100%; width:0; border-radius:3px; background:var(--ink); transition:width .12s ease-out; }\n  .zoom-level-range{ display:flex; justify-content:space-between; margin-top:3px; font-size:9px; line-height:1; color:var(--ink-3); }",
+   "  /* ---------- 右下缩放级别与实际距离标尺 ---------- */\n  .zoom-level{\n    position:fixed; z-index:1000; right:12px; bottom:calc(76px + env(safe-area-inset-bottom,0px));\n    min-width:30px; padding:4px 6px; text-align:center; line-height:1; pointer-events:none;\n    background:#fff; border:1px solid var(--line); border-radius:4px; box-shadow:0 1px 4px rgba(0,0,0,.08);\n  }\n  .zoom-level-value{ display:block; font-size:12px; line-height:1; font-weight:700; color:var(--ink); font-feature-settings:\"tnum\"; }\n  .distance-scale{ position:fixed; z-index:1001; right:0; bottom:0; margin-bottom:calc(42px + env(safe-area-inset-bottom,0px)) !important; margin-right:12px !important; }\n  .distance-scale .leaflet-control-scale-line{\n    padding:2px 4px 1px; background:rgba(255,255,255,.90); border-color:rgba(17,17,17,.65);\n    font-size:9px; line-height:1.25; color:var(--ink); font-feature-settings:\"tnum\";\n  }"],
+  ["<div class=\"zoom-level\" id=\"zoomLevel\" role=\"meter\" aria-label=\"地图缩放级别\" aria-valuemin=\"3\" aria-valuemax=\"11\" aria-valuenow=\"4.2\">\n  <div class=\"zoom-level-head\"><span class=\"zoom-level-label\">缩放级别</span><span class=\"zoom-level-value\" id=\"zoomLevelValue\">4.2</span></div>\n  <div class=\"zoom-level-track\"><div class=\"zoom-level-fill\" id=\"zoomLevelFill\"></div></div>\n  <div class=\"zoom-level-range\"><span id=\"zoomLevelMin\">3</span><span id=\"zoomLevelMax\">11</span></div>\n</div>",
+   "<div class=\"zoom-level\" id=\"zoomLevel\" role=\"meter\" aria-label=\"地图缩放级别\" aria-valuemin=\"3\" aria-valuemax=\"14\" aria-valuenow=\"4.2\">\n  <span class=\"zoom-level-value\" id=\"zoomLevelValue\">4.2</span>\n</div>"],
+  ["const map = L.map(\"map\", {\n  center:[34.5, 106], zoom:4.2, minZoom:3, maxZoom:11,\n  zoomControl:false, attributionControl:false, zoomSnap:0.2\n});\nL.control.zoom({position:\"bottomleft\"}).addTo(map);\nfunction updateZoomLevel(){\n  const z = map.getZoom(), min = map.getMinZoom(), max = map.getMaxZoom();\n  const pct = max > min ? Math.max(0,Math.min(100,(z-min)/(max-min)*100)) : 100;\n  document.getElementById(\"zoomLevelValue\").textContent = z.toFixed(1);\n  document.getElementById(\"zoomLevelFill\").style.width = pct + \"%\";\n  document.getElementById(\"zoomLevelMin\").textContent = min;\n  document.getElementById(\"zoomLevelMax\").textContent = max;",
+   "const map = L.map(\"map\", {\n  center:[34.5, 106], zoom:4.2, minZoom:3, maxZoom:14,\n  zoomControl:false, attributionControl:false, zoomSnap:0.2\n});\nL.control.zoom({position:\"bottomleft\"}).addTo(map);\nconst distanceScale = L.control.scale({\n  position:\"bottomright\", metric:true, imperial:false, maxWidth:80, updateWhenIdle:false\n}).addTo(map);\ndistanceScale.getContainer().classList.add(\"distance-scale\");\ndocument.body.appendChild(distanceScale.getContainer());\nfunction updateZoomLevel(){\n  const z = map.getZoom(), min = map.getMinZoom(), max = map.getMaxZoom();\n  document.getElementById(\"zoomLevelValue\").textContent = z.toFixed(1);"],
+  ["    minZoom:3,\n    maxZoom:11,\n    maxNativeZoom:11,",
+   "    minZoom:3,\n    maxZoom:14,\n    maxNativeZoom:11,"],
+  ["pane:\"satellitePane\", className:\"satellite-tile\", minZoom:3, maxZoom:11, noWrap:true,",
+   "pane:\"satellitePane\", className:\"satellite-tile\", minZoom:3, maxZoom:14, maxNativeZoom:11, noWrap:true,"],
+];
+let html = fs.readFileSync("index.html", "utf8");
+for (const [oldText, newText] of pairs) {
+  const parts = html.split(oldText);
+  if (parts.length !== 2) throw new Error("补丁锚点数量异常：" + (parts.length - 1));
+  html = parts.join(newText);
 }
-async function fetchJSON(url, tries = 8) {
-  for (let a = 0; a < tries; a++) {
-    try {
-      const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), 90000);
-      const r = await fetch(url, { signal: ctrl.signal });
-      clearTimeout(timer);
-      if (!r.ok) throw new Error("HTTP " + r.status);
-      return await r.json();
-    } catch (e) {
-      console.log("  retry", a, String(e).slice(0, 80));
-      await sleep(8000 + a * 3000);
-    }
-  }
-  throw new Error("fetch failed: " + url.slice(0, 100));
+for (const removed of ["zoomLevelFill", "zoomLevelMin", "zoomLevelMax", "zoom-level-track"]) {
+  if (html.includes(removed)) throw new Error("旧缩放控件残留：" + removed);
 }
-const round1 = v => Math.round(v * 10) / 10;
-const round2 = v => Math.round(v * 100) / 100;
-// 逐时数组 → 逐日均值（每 24 小时一段，忽略缺测）
-function dayMeans(arr) {
-  const out = [];
-  for (let d = 0; d * 24 < arr.length; d++) {
-    const s = arr.slice(d * 24, d * 24 + 24).filter(v => v != null);
-    out.push(s.length ? Math.round(s.reduce((a, b) => a + b, 0) / s.length) : null);
-  }
-  return out;
+for (const required of ["maxZoom:14", "maxNativeZoom:11", "L.control.scale", "distance-scale"]) {
+  if (!html.includes(required)) throw new Error("新功能校验失败：" + required);
 }
-/* 云顶高度估算：逐气压层云量 ≥20% 的最高层位势高度（单位 m，无云为 0）
- * 与 Windy 云顶高度（ECMWF）同思路：云顶 = 最上方有云的等压面高度 */
-const PLEVELS = [1000, 950, 900, 850, 800, 750, 700, 650, 600, 550, 500, 450, 400, 350, 300, 250, 200, 150, 100];
-const PL_VARS = PLEVELS.map(p => "cloud_cover_" + p + "hPa")
-  .concat(PLEVELS.map(p => "geopotential_height_" + p + "hPa")).join(",");
-const CC_THRESHOLD = 20;
-function cloudTop(hourly) {
-  const N = hourly.time.length;
-  const out = new Array(N).fill(0);
-  for (let t = 0; t < N; t++) {
-    for (let i = PLEVELS.length - 1; i >= 0; i--) {
-      const p = PLEVELS[i];
-      const cc = hourly["cloud_cover_" + p + "hPa"][t];
-      if (cc != null && cc >= CC_THRESHOLD) {
-        out[t] = Math.round(hourly["geopotential_height_" + p + "hPa"][t]);
-        break;
-      }
-    }
-  }
-  return out;
-}
-
-async function main() {
-  const start = bjDate(0), end = bjDate(10);
-  const oldData = JSON.parse(fs.readFileSync(DATA_FILE, "utf8"));
-  const oldSpots = JSON.parse(fs.readFileSync(SPOTS_FILE, "utf8"));
-
-  // --- 城市：逐日云量 / 天气 / 降水 ---
-  const cities = oldData.cities.map(c => ({ name: c.name, lon: c.lon, lat: c.lat, prov: c.prov }));
-  const CB = 50;
-  for (let i = 0; i < cities.length; i += CB) {
-    const batch = cities.slice(i, i + CB);
-    const url = "https://api.open-meteo.com/v1/forecast?latitude=" + batch.map(c => c.lat).join(",") +
-      "&longitude=" + batch.map(c => c.lon).join(",") +
-      "&daily=cloud_cover_mean,weather_code,precipitation_sum,temperature_2m_max,temperature_2m_min" +
-      "&hourly=cloud_cover_low,cloud_cover_mid,cloud_cover_high&timezone=Asia%2FShanghai" +
-      "&start_date=" + start + "&end_date=" + end;
-    let res = await fetchJSON(url);
-    if (!Array.isArray(res)) res = [res];
-    res.forEach((r, j) => {
-      batch[j].cloud = r.daily.cloud_cover_mean.map(v => Math.round(v));
-      batch[j].wcode = r.daily.weather_code;
-      batch[j].precip = r.daily.precipitation_sum.map(round1);
-      batch[j].tmn = r.daily.temperature_2m_min.map(round1);
-      batch[j].tmx = r.daily.temperature_2m_max.map(round1);
-      // 分层云量（低 <2km / 中 2-6km / 高 >6km）逐日均值，由逐时数据汇总
-      batch[j].cl = dayMeans(r.hourly.cloud_cover_low);
-      batch[j].cm = dayMeans(r.hourly.cloud_cover_mid);
-      batch[j].ch = dayMeans(r.hourly.cloud_cover_high);
-    });
-    console.log("  cities", Math.min(i + CB, cities.length) + "/" + cities.length);
-    await sleep(600);
-  }
-  const dates = (await fetchJSON(
-    "https://api.open-meteo.com/v1/forecast?latitude=39.9&longitude=116.4&daily=cloud_cover_mean&timezone=Asia%2FShanghai&start_date=" + start + "&end_date=" + end
-  )).daily.time;
-
-  const dailyMean = dates.map((_, i) => round1(cities.reduce((a, c) => a + c.cloud[i], 0) / cities.length));
-  const provinces = [];
-  [...new Set(cities.map(c => c.prov))].forEach(p => {
-    const ms = cities.filter(c => c.prov === p);
-    provinces.push({ name: p, cloud: dates.map((_, i) => round1(ms.reduce((a, c) => a + c.cloud[i], 0) / ms.length)) });
-  });
-  const fetchedAt = new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 16).replace("T", " ");
-  const newData = { dates, cities, dailyMean, provinces, fetchedAt, fetchedAtTs: Date.now() };
-  fs.writeFileSync(DATA_FILE + ".tmp", JSON.stringify(newData));
-  fs.renameSync(DATA_FILE + ".tmp", DATA_FILE);
-
-  // --- 景点：逐日 + 逐时云量 / 天气 / 降水 ---
-  const spots = oldSpots.map(s => ({ name: s.name, lon: s.lon, lat: s.lat }));
-  const SB = 15;
-  for (let i = 0; i < spots.length; i += SB) {
-    const batch = spots.slice(i, i + SB);
-    const url = "https://api.open-meteo.com/v1/forecast?latitude=" + batch.map(s => s.lat).join(",") +
-      "&longitude=" + batch.map(s => s.lon).join(",") +
-      "&daily=cloud_cover_mean,temperature_2m_max,temperature_2m_min&hourly=cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high,temperature_2m,weather_code,precipitation," +
-      PL_VARS + "&timezone=Asia%2FShanghai" +
-      "&start_date=" + start + "&end_date=" + end;
-    let res = await fetchJSON(url);
-    if (!Array.isArray(res)) res = [res];
-    res.forEach((r, j) => {
-      batch[j].daily = r.daily.cloud_cover_mean.map(v => Math.round(v));
-      batch[j].tmn = r.daily.temperature_2m_min.map(round1);
-      batch[j].tmx = r.daily.temperature_2m_max.map(round1);
-      batch[j].hourly = r.hourly.cloud_cover;
-      batch[j].hh = r.hourly.cloud_cover_high;
-      batch[j].hm = r.hourly.cloud_cover_mid;
-      batch[j].hl = r.hourly.cloud_cover_low;
-      batch[j].ht = r.hourly.temperature_2m.map(round1);
-      batch[j].ct = cloudTop(r.hourly);
-      batch[j].wcode = r.hourly.weather_code;
-      batch[j].precip = r.hourly.precipitation.map(round2);
-      batch[j].dl = dayMeans(r.hourly.cloud_cover_low);
-      batch[j].dm = dayMeans(r.hourly.cloud_cover_mid);
-      batch[j].dh = dayMeans(r.hourly.cloud_cover_high);
-    });
-    console.log("  spots", Math.min(i + SB, spots.length) + "/" + spots.length);
-    await sleep(600);
-  }
-  fs.writeFileSync(SPOTS_FILE + ".tmp", JSON.stringify(spots));
-  fs.renameSync(SPOTS_FILE + ".tmp", SPOTS_FILE);
-
-  console.log("done, window " + start + " ~ " + end + ", days " + dates.length + ", fetchedAt " + fetchedAt);
-}
-
-main().catch(e => {
-  console.error("refresh failed, keep old data:", String(e).slice(0, 300));
-  process.exit(1);
-});
+fs.writeFileSync("index.html", html);
+const run = args => cp.execFileSync("git", args, {stdio:"inherit"});
+run(["config", "user.name", "github-actions[bot]"]);
+run(["config", "user.email", "41898282+github-actions[bot]@users.noreply.github.com"]);
+run(["add", "index.html"]);
+run(["commit", "-m", "功能：支持14级缩放并添加距离标尺"]);
+run(["pull", "--rebase", "origin", "main"]);
+run(["push", "origin", "main"]);
+console.log("14 级缩放功能已独立提交");
