@@ -1,8 +1,8 @@
 {
   "model": "ECMWF IFS",
   "variable": "TCC",
-  "cycle": "20270101 00Z",
-  "startUtc": "2027-01-01T00:00:00Z",
+  "cycle": "20270101 12Z",
+  "startUtc": "2027-01-01T12:00:00Z",
   "grid": "regular_ll",
   "step": 0.25,
   "west": 70.0,
